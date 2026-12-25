@@ -1,0 +1,118 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, bundle: nsis, arch: x86_64 }
+          - { name: Mac-arm64, os: macos-latest, bundle: 'app,dmg', arch: aarch64, suffix: mac-arm64.dmg }
+          - { name: Mac-x64, os: macos-15-intel, bundle: 'app,dmg', arch: x86_64, suffix: mac-x64.dmg }
+          - { name: Linux, os: ubuntu-24.04, bundle: appimage, arch: x86_64, suffix: linux-x64.AppImage }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev liblzma-dev
+      - name: Check version, architecture and website
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          rustc -vV | grep '^host: ${{ matrix.arch }}-'
+          node --test test/*.test.js
+      - name: Test the actual setup and keep the verified pair for local encodes
+        run: |
+          export SHRINK_NEW_TEST_BIN="$(node -p "require('path').resolve('bin')")"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --features verify-download pinned_download_installs_and_reopens_offline
+          echo "$SHRINK_NEW_TEST_BIN" >> "$GITHUB_PATH"
+      - name: Unit and end-to-end tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml -- --test-threads=1
+      - name: Build Tauri bundle
+        run: |
+          export CARGO_ENCODED_RUSTFLAGS="$(node -p "['--remap-path-prefix='+require('os').homedir()+'=/user','--remap-path-prefix='+process.cwd()+'=/video-shrink'].join(String.fromCharCode(31))")"
+          npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --bundles ${{ matrix.bundle }} -- --locked
+          mkdir -p dist
+      - uses: actions/setup-python@v6
+        if: runner.os == 'Windows'
+        with:
+          python-version: '3.11'
+      - name: Package Windows and check per-user installation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & (Join-Path $env:pythonLocation 'python.exe') build/package-windows.py
+          if ($LASTEXITCODE) { throw 'Windows packaging failed' }
+          $setup = (Get-Item dist/*-setup.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($p.ExitCode) { throw 'Installation failed' }
+          $dir = Join-Path $env:LOCALAPPDATA 'Video Shrink'
+          foreach ($folder in 'Desktop','Programs') {
+            $link = Join-Path ([Environment]::GetFolderPath($folder)) 'Video Shrink.lnk'
+            if (!(Test-Path $link)) { throw "Missing $link" }
+          }
+          foreach ($exe in (Join-Path $dir 'VideoShrink.exe'),(Resolve-Path dist/VideoShrink.exe).Path) {
+            $p = Start-Process $exe -ArgumentList '--smoke' -WindowStyle Hidden -Wait -PassThru
+            if ($p.ExitCode) { throw 'Encode smoke failed' }
+          }
+          Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait -WindowStyle Hidden
+          if (Test-Path (Join-Path $dir 'VideoShrink.exe')) { throw 'Uninstall failed' }
+      - name: Check the Mac bundle
+        if: runner.os == 'macOS'
+        run: |
+          "src-tauri/target/release/bundle/macos/Video Shrink.app/Contents/MacOS/VideoShrink" --smoke
+          cp src-tauri/target/release/bundle/dmg/*.dmg "dist/VideoShrink-$VERSION-${{ matrix.suffix }}"
+      - name: Check the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "dist/VideoShrink-$VERSION-${{ matrix.suffix }}"
+          APPIMAGE_EXTRACT_AND_RUN=1 dist/*.AppImage --smoke
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+            dist/*.dmg
+            dist/*.AppImage
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          sha256sum -- * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Video Shrink ${GITHUB_REF_NAME#v}" --notes-file ../build/RELEASE_NOTES.md -- *

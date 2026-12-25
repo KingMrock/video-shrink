@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video Shrink</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="setup" role="status" hidden>
+  <span id="setupMessage"></span><button id="setupButton" class="primary">Download</button>
+</div>
+<button id="drop" class="drop">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 14v36M54 14v36M17 32h9M26 32l-5-5M26 32l-5 5M47 32h-9M38 32l5-5M38 32l5 5"/></svg>
+  <strong>Drop videos here</strong>
+  <span id="dropText">or click to choose them</span>
+</button>
+
+<main id="main" hidden>
+  <section class="sizes" aria-live="polite">
+    <div class="numbers"><span id="before"></span><span class="arrow">→</span><strong id="after"></strong><em id="saved"></em></div>
+    <div class="bar"><i id="bar"></i></div>
+    <p id="verdict"></p>
+  </section>
+
+  <section>
+    <ol id="list"></ol>
+    <div class="row"><button id="add" class="quiet">Add videos</button><button id="clear" class="quiet">Clear</button></div>
+  </section>
+
+  <fieldset id="form">
+    <div class="tabs" role="radiogroup" aria-label="Shrink by">
+      <label><input type="radio" name="mode" value="size" checked><span>Size limit</span></label>
+      <label><input type="radio" name="mode" value="quality"><span>Quality</span></label>
+    </div>
+
+    <div id="byTarget" class="chips" role="radiogroup" aria-label="Size limit">
+      <label><input type="radio" name="target" value="20" checked><span>Discord<span>20 MB</span></span></label>
+      <label><input type="radio" name="target" value="50"><span>Discord Nitro Basic<span>50 MB</span></span></label>
+      <label><input type="radio" name="target" value="64"><span>WhatsApp<span>64 MB</span></span></label>
+      <label><input type="radio" name="target" value="16"><span>WhatsApp, light<span>16 MB</span></span></label>
+      <label><input type="radio" name="target" value="25"><span>Messenger<span>25 MB</span></span></label>
+      <label title="Mail adds about a third to every attachment, so 18 MB is what fits in a 25 MB message."><input type="radio" name="target" value="18"><span>Email<span>18 MB</span></span></label>
+      <label><input type="radio" name="target" value="10"><span>Small<span>10 MB</span></span></label>
+      <label><input type="radio" name="target" value="custom"><span>Custom<span><input id="custom" type="number" min="0.5" step="any" value="8" aria-label="Custom size in MB"> MB</span></span></label>
+    </div>
+
+    <div id="byQuality" class="chips three" role="radiogroup" aria-label="Quality" hidden>
+      <label><input type="radio" name="quality" value="high"><span>High</span></label>
+      <label><input type="radio" name="quality" value="medium" checked><span>Medium</span></label>
+      <label><input type="radio" name="quality" value="low"><span>Low</span></label>
+    </div>
+
+    <details id="more">
+      <summary>More options</summary>
+      <div class="grid">
+        <label id="startRow">Start at<input id="start" type="text" placeholder="0:00" inputmode="numeric"></label>
+        <label id="endRow">End at<input id="end" type="text" inputmode="numeric"></label>
+        <label>Resolution<select id="res"></select></label>
+        <label>Frame rate<select id="fps"></select></label>
+        <label>Encoding<select id="codec">
+          <option value="h264">H.264: plays anywhere</option>
+          <option value="h265">H.265: sharper, may not preview</option>
+          <option value="av1">AV1: sharpest, slow</option>
+          <option value="vp9">VP9: web, slow</option>
+        </select></label>
+        <label>File type<select id="container"></select></label>
+        <label>Sound<select id="audio"><option value="auto">Keep</option><option value="none">Remove</option></select></label>
+        <label class="check" id="gpuRow" hidden><input type="checkbox" id="gpu" checked><span id="gpuText"></span></label>
+      </div>
+    </details>
+  </fieldset>
+
+  <footer>
+    <div id="idle"><button id="go" class="primary wide"></button></div>
+    <div id="working" hidden>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="row"><span id="progText"></span><button id="cancel" class="quiet">Cancel</button></div>
+    </div>
+    <div id="done" hidden>
+      <button id="copy" class="primary wide"></button>
+      <div class="row"><button id="reveal" class="quiet">Show in folder</button><button id="back" class="quiet">Another size</button><button id="again" class="quiet">New videos</button></div>
+    </div>
+    <p id="error" role="alert" hidden></p>
+  </footer>
+</main>
+<div id="veil" hidden><strong>Drop to add</strong></div>
+
+<template id="row">
+  <li>
+    <img alt="">
+    <div class="facts"><strong></strong><span class="about"></span><span class="note"></span></div>
+    <button class="quiet copyOne" hidden>Copy</button>
+    <button class="remove" aria-label="Remove from the list" title="Remove from the list">×</button>
+    <div class="bar" hidden><i></i></div>
+  </li>
+</template>
+<script src="tauri-bridge.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>

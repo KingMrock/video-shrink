@@ -1,0 +1,10 @@
+node_modules/
+bin/
+dist/
+backups/
+qa/
+*.log
+.DS_Store
+LAUNCH_TWEET.md
+src-tauri/target/
+src-tauri/gen/

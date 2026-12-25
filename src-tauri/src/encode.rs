@@ -1,0 +1,426 @@
+use crate::{
+    plan::{plan, Info, Options, Plan, LADDER},
+    process::Job,
+    setup::{command, Tools},
+    video::{self, Hardware},
+};
+use anyhow::{bail, ensure, Context, Result};
+use serde::Serialize;
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Instant,
+};
+use tempfile::{TempDir, TempPath};
+
+#[derive(Serialize, Debug)]
+pub struct Output {
+    pub file: PathBuf,
+    pub bytes: u64,
+    pub plan: Plan,
+}
+#[derive(Serialize, Clone, Copy, Debug)]
+pub struct Progress {
+    pub fraction: f64,
+    pub attempt: u32,
+    pub speed: Option<f64>,
+    pub left: Option<f64>,
+}
+const CLEAN: [&str; 10] = [
+    "-map_metadata",
+    "-1",
+    "-map_metadata:s",
+    "-1",
+    "-map_chapters",
+    "-1",
+    "-sn",
+    "-dn",
+    "-fps_mode",
+    "vfr",
+];
+
+fn workspace(dir: &Path) -> Result<TempDir> {
+    Ok(tempfile::Builder::new()
+        .prefix(".video-shrink-")
+        .tempdir_in(dir)?)
+}
+fn publish(partial: &Path, dir: &Path, i: &Info, p: Plan, job: &Job) -> Result<Output> {
+    let bytes = fs::metadata(partial)?.len();
+    ensure!(
+        bytes > 0 && (p.max_bytes == 0 || bytes <= p.max_bytes),
+        "Unexpected output size"
+    );
+    let stem = i
+        .file
+        .file_stem()
+        .context("Missing file name")?
+        .to_string_lossy();
+    let tag = if p.copy {
+        "clean".to_string()
+    } else if p.target_bytes > 0 {
+        format!("{}MB", (p.target_bytes as f64 / 1e5).round() / 10.)
+    } else {
+        format!("{}p", p.dim.short())
+    };
+    let mut pending = TempPath::try_from_path(partial)?;
+    for n in 1.. {
+        job.check()?;
+        let suffix = if n == 1 {
+            String::new()
+        } else {
+            format!(" {n}")
+        };
+        let file = dir.join(format!("{stem} ({tag}{suffix}).{}", p.container));
+        match pending.persist_noclobber(&file) {
+            Ok(()) => {
+                return Ok(Output {
+                    file,
+                    bytes,
+                    plan: p,
+                })
+            }
+            Err(e) if e.error.kind() == io::ErrorKind::AlreadyExists => pending = e.path,
+            Err(e) => return Err(e.error.into()),
+        }
+    }
+    unreachable!()
+}
+fn source(c: &mut Command, i: &Info, p: &Plan) {
+    if p.trimmed {
+        c.args(["-ss", &p.start.to_string(), "-t", &p.duration.to_string()]);
+    }
+    c.args(["-protocol_whitelist", "file,pipe", "-i"])
+        .arg(&i.file);
+}
+fn maps(c: &mut Command, i: &Info, p: &Plan, kept: bool) {
+    c.arg("-map").arg(if kept {
+        "0:v".into()
+    } else {
+        format!("0:{}", i.video_index)
+    });
+    if let Some(idx) = i.audio_index.filter(|_| p.audio_bps > 0.) {
+        c.arg("-map").arg(if kept {
+            "0:a".into()
+        } else {
+            format!("0:{idx}")
+        });
+        if !p.copy {
+            c.args([
+                "-c:a",
+                if p.container == "webm" {
+                    "libopus"
+                } else {
+                    "aac"
+                },
+                "-b:a",
+                &(p.audio_bps as u64).to_string(),
+                "-ac",
+                if p.audio_bps < 48000. { "1" } else { "2" },
+                "-ar",
+                "48000",
+            ]);
+        }
+    } else {
+        c.arg("-an");
+    }
+}
+fn finish(c: &mut Command, p: &Plan, partial: &Path) {
+    if matches!(p.container, "mp4" | "mov") {
+        if p.codec == "h265" {
+            c.args(["-tag:v", "hvc1"]);
+        }
+        c.args(["-movflags", "+faststart"]);
+    }
+    c.arg(partial);
+}
+fn worth_keeping(i: &Info, p: &Plan, work: &Path) -> bool {
+    let shrink = i.dim().pixels() * i.fps / (p.dim.pixels() * p.fps);
+    let worst = p.dim.pixels() * p.fps * p.duration * 1.5 / 8.;
+    (i.hdr || shrink >= 2.) && fs2::available_space(work).unwrap_or_default() as f64 > 2. * worst
+}
+struct Run<'a> {
+    tools: &'a Tools,
+    job: &'a Job,
+    work: &'a Path,
+    partial: PathBuf,
+    i: &'a Info,
+    progress: &'a mut dyn FnMut(Progress),
+    attempt: u32,
+    began: Instant,
+    first_done: bool,
+    kept: bool,
+}
+impl Run<'_> {
+    fn base(&self) -> Command {
+        let mut c = command(&self.tools.ffmpeg);
+        c.current_dir(self.work).args([
+            "-hide_banner",
+            "-y",
+            "-nostdin",
+            "-v",
+            "error",
+            "-nostats",
+            "-progress",
+            "pipe:1",
+        ]);
+        c
+    }
+    fn execute(&mut self, c: &mut Command, p: &Plan, from: f64, to: f64) -> Result<u64> {
+        let mut time = None;
+        let mut speed = None;
+        self.job.run(c, None, |line| {
+            if let Some(t) = line.strip_prefix("out_time_us=") {
+                time = t.parse::<f64>().ok()
+            }
+            if let Some(s) = line.strip_prefix("speed=") {
+                speed = s.trim().trim_end_matches('x').parse::<f64>().ok()
+            }
+            if line.starts_with("progress=") {
+                if let Some(us) = time.take() {
+                    let fraction = from + (to - from) * (us / 1e6 / p.duration).clamp(0., 1.);
+                    let spent = self.began.elapsed().as_secs_f64();
+                    (self.progress)(Progress {
+                        fraction,
+                        attempt: self.attempt,
+                        speed,
+                        left: (fraction > 0.04 && spent > 1.5)
+                            .then(|| spent / fraction * (1. - fraction)),
+                    })
+                }
+            }
+        })?;
+        if to < 1. {
+            return Ok(0);
+        }
+        let bytes = fs::metadata(&self.partial)?.len();
+        ensure!(bytes > 0, "Video engine returned an empty file");
+        Ok(bytes)
+    }
+    fn remux(&mut self, p: &Plan) -> Result<u64> {
+        let mut c = self.base();
+        source(&mut c, self.i, p);
+        maps(&mut c, self.i, p, false);
+        c.args(["-c", "copy"]).args(CLEAN);
+        finish(&mut c, p, &self.partial);
+        self.execute(&mut c, p, 0., 1.)
+    }
+    fn hardware(&mut self, p: &Plan, h: Hardware, cuda: bool, b: f64) -> Result<u64> {
+        let mut c = self.base();
+        if cuda {
+            c.args([
+                "-hwaccel",
+                "cuda",
+                "-hwaccel_output_format",
+                "cuda",
+                "-display_rotation",
+                "0",
+            ]);
+        } else {
+            h.input(&mut c)?
+        }
+        source(&mut c, self.i, p);
+        maps(&mut c, self.i, p, false);
+        c.arg("-vf")
+            .arg(video::filters(self.i, p, cuda, h.kind == "vaapi"))
+            .args(CLEAN);
+        h.args(&mut c, p.codec, b * 0.98 * p.duration / (p.duration + 1.));
+        finish(&mut c, p, &self.partial);
+        let bytes = self.execute(&mut c, p, 0., 1.)?;
+        let made = self.tools.probe(&self.partial, self.job)?;
+        ensure!(
+            (made.duration - p.duration).abs() <= (p.duration * 0.03).max(1.),
+            "Incomplete hardware encode"
+        );
+        Ok(bytes)
+    }
+    fn cpu(&mut self, p: &Plan, b: f64) -> Result<u64> {
+        let i = self.i;
+        let vf = video::filters(i, p, false, false);
+        let mut from = 0.;
+        if !self.first_done {
+            self.kept = worth_keeping(i, p, self.work);
+            let mut c = self.base();
+            source(&mut c, i, p);
+            if self.kept {
+                c.args([
+                    "-filter_complex",
+                    &format!("[0:{}]{vf},split=2[a][b]", i.video_index),
+                    "-map",
+                    "[a]",
+                ]);
+                from = 0.5;
+            } else {
+                c.args(["-map", &format!("0:{}", i.video_index), "-vf", &vf]);
+                from = 0.35;
+            }
+            c.arg("-an").args(CLEAN);
+            video::cpu(&mut c, p.codec, b, 1);
+            c.args(["-f", "null", "-"]);
+            if self.kept {
+                c.args(["-map", "[b]"]);
+                if let Some(idx) = i.audio_index.filter(|_| p.audio_bps > 0.) {
+                    c.args([
+                        "-map",
+                        &format!("0:{idx}"),
+                        "-c:a",
+                        "pcm_s16le",
+                        "-ac",
+                        "2",
+                        "-ar",
+                        "48000",
+                    ]);
+                } else {
+                    c.arg("-an");
+                }
+                c.args(CLEAN).args([
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "ultrafast",
+                    "-crf",
+                    "8",
+                    "-f",
+                    "nut",
+                    "small.nut",
+                ]);
+            }
+            self.execute(&mut c, p, 0., from)?;
+            self.first_done = true;
+        }
+        let mut c = self.base();
+        if self.kept {
+            c.args(["-i", "small.nut"]);
+        } else {
+            source(&mut c, i, p)
+        }
+        maps(&mut c, i, p, self.kept);
+        if !self.kept {
+            c.arg("-vf").arg(vf);
+        }
+        c.args(CLEAN);
+        video::cpu(&mut c, p.codec, b, 2);
+        finish(&mut c, p, &self.partial);
+        self.execute(&mut c, p, from, 1.)
+    }
+}
+
+pub fn encode(
+    tools: &Tools,
+    i: &Info,
+    o: &Options,
+    dir: &Path,
+    job: &Job,
+    mut hw: Option<Hardware>,
+    mut progress: impl FnMut(Progress),
+) -> Result<Output> {
+    let mut p = plan(i, o);
+    ensure!(p.error.is_empty(), "{}", p.error);
+    let own = workspace(dir)?;
+    let mut run = Run {
+        tools,
+        i,
+        job,
+        work: own.path(),
+        partial: own.path().join(format!("video.{}", p.container)),
+        progress: &mut progress,
+        attempt: 1,
+        began: Instant::now(),
+        first_done: false,
+        kept: false,
+    };
+    if p.copy {
+        let bytes = run.remux(&p)?;
+        if bytes <= p.max_bytes {
+            return publish(&run.partial, dir, i, p, job);
+        }
+        p = plan(
+            i,
+            &Options {
+                copy: false,
+                ..o.clone()
+            },
+        );
+        ensure!(p.error.is_empty(), "{}", p.error);
+    }
+    if !o.gpu {
+        hw = None
+    }
+    let mut cuda = hw.is_some_and(|h| h.kind == "nvenc") && video::cuda_fits(i);
+    let ask = p.video_bps
+        * if matches!(p.codec, "vp9" | "av1") {
+            0.95
+        } else {
+            1.
+        };
+    let mut b = ask;
+    let mut misses = 0;
+    loop {
+        job.check()?;
+        run.began = Instant::now();
+        let bytes = if let Some(h) = hw {
+            match run.hardware(&p, h, cuda, b) {
+                Ok(n) => {
+                    p.gpu = Some(h.label);
+                    p.cuda = cuda;
+                    n
+                }
+                Err(_) => {
+                    job.check()?;
+                    if cuda {
+                        cuda = false
+                    } else {
+                        hw = None
+                    }
+                    continue;
+                }
+            }
+        } else {
+            p.gpu = None;
+            p.cuda = false;
+            run.cpu(&p, b)?
+        };
+        if p.max_bytes == 0 || bytes <= p.max_bytes {
+            return publish(&run.partial, dir, i, p, job);
+        }
+        run.attempt += 1;
+        misses += 1;
+        if hw.is_some() && misses == 2 {
+            hw = None;
+            b = ask;
+            misses = 0;
+            continue;
+        }
+        if misses == 3 {
+            if let Some(side) = LADDER
+                .into_iter()
+                .find(|&s| o.res == "auto" && s < p.dim.short())
+            {
+                p.dim = i.size(side);
+                run.first_done = false;
+                run.kept = false;
+                b = ask;
+                misses = 0;
+                continue;
+            }
+            bail!(
+                "Could not get under {:.2} MB. Try a lower resolution.",
+                p.max_bytes as f64 / 1e6
+            )
+        }
+        let fixed = p.audio_bps * p.duration / 8. + p.overhead;
+        let share = (p.max_bytes as f64 - fixed) / (bytes as f64 - fixed).max(1.);
+        b = (b * (share * 0.98).min(0.97)).max(20e3);
+    }
+}
+pub fn output_dir(file: &Path) -> Result<PathBuf> {
+    if let Some(parent) = file.parent() {
+        if workspace(parent).is_ok() {
+            return Ok(parent.into());
+        }
+    }
+    let downloads =
+        dirs::download_dir().context("Cannot write next to the video or find Downloads")?;
+    fs::create_dir_all(&downloads)?;
+    Ok(downloads)
+}

@@ -1,0 +1,430 @@
+use crate::{
+    encode::encode,
+    plan::{plan, Dim, Info, Options},
+    probe,
+    process::Job,
+    setup::{self, command},
+    video,
+};
+use anyhow::Result;
+use serde_json::json;
+use std::{fs, path::Path, process::Command};
+
+fn game() -> Info {
+    Info {
+        width: 1920,
+        height: 1080,
+        fps: 60.,
+        duration: 20.,
+        bytes: 101_656_553,
+        video_bps: 40e6,
+        codec: "h264".into(),
+        pix_fmt: "yuv420p".into(),
+        audio_index: Some(1),
+        audio_codec: "aac".into(),
+        audio_bps: 160e3,
+        matrix: "bt709".into(),
+        ..Default::default()
+    }
+}
+#[test]
+fn size_budget() {
+    let p = plan(&game(), &Options::default());
+    assert_eq!(
+        p.dim,
+        Dim {
+            width: 1280,
+            height: 720
+        }
+    );
+    assert_eq!(p.fps, 60.);
+    assert_eq!(p.audio_bps, 128_000.);
+    assert_eq!(p.overhead, 32200.);
+    assert_eq!(p.video_bps, 3_799_120.);
+    assert_eq!(p.estimate, 9_850_000.);
+}
+#[test]
+fn fps_and_audio() {
+    let mut o = Options {
+        target_bytes: Some(2_000_000.),
+        ..Default::default()
+    };
+    let p = plan(&game(), &o);
+    assert_eq!(p.fps, 30.);
+    assert!(p.audio_bps > 48e3 && p.audio_bps < 128e3);
+    o.fps = "source".into();
+    o.audio = "none".into();
+    let p = plan(&game(), &o);
+    assert_eq!(p.fps, 60.);
+    assert_eq!(p.audio_bps, 0.);
+    o.target_bytes = Some(300_000.);
+    o.audio = "auto".into();
+    assert_eq!(plan(&game(), &o).audio_bps, 24_000.);
+}
+#[test]
+fn no_upscale_even_dimensions() {
+    let i = Info {
+        width: 719,
+        height: 1279,
+        ..game()
+    };
+    assert_eq!(
+        i.size(1440),
+        Dim {
+            width: 720,
+            height: 1280
+        }
+    );
+    assert_eq!(
+        i.size(360),
+        Dim {
+            width: 360,
+            height: 640
+        }
+    );
+}
+#[test]
+fn quality_and_codec_math() {
+    let mut o = Options {
+        mode: "quality".into(),
+        quality: "high".into(),
+        fps: "30".into(),
+        codec: "h265".into(),
+        container: "webm".into(),
+        ..Default::default()
+    };
+    let p = plan(&game(), &o);
+    assert_eq!(p.container, "mp4");
+    assert!((p.video_bps - 4.5e6 * 0.65 * 1.4).abs() < 0.01);
+    o.codec = "vp9".into();
+    o.quality = "low".into();
+    let p = plan(&game(), &o);
+    assert_eq!(p.container, "webm");
+    assert!((p.video_bps - 4.5e6 * 0.68 * 0.55).abs() < 0.01);
+    let i = Info {
+        codec: "hevc".into(),
+        video_bps: 1e6,
+        ..game()
+    };
+    o.fps = "source".into();
+    o.codec = "av1".into();
+    o.quality = "medium".into();
+    assert!((plan(&i, &o).video_bps - 0.7e6 * 0.55 / 0.65).abs() < 0.01);
+}
+#[test]
+fn trim_and_impossible_limits() {
+    let mut o = Options {
+        start: Some(15.),
+        end: Some(10.),
+        ..Default::default()
+    };
+    assert!(!plan(&game(), &o).error.is_empty());
+    o.end = Some(60.);
+    let p = plan(&game(), &o);
+    assert!(p.trimmed);
+    assert_eq!(p.duration, 5.);
+    o.target_bytes = Some(1000.);
+    assert!(!plan(&game(), &o).error.is_empty());
+}
+#[test]
+fn only_unmodified_compatible_videos_copy() {
+    let i = Info {
+        bytes: 7_000_000,
+        ..game()
+    };
+    let o = Options::default();
+    assert!(plan(&i, &o).copy);
+    for changed in [
+        Options {
+            audio: "none".into(),
+            ..o.clone()
+        },
+        Options {
+            fps: "30".into(),
+            ..o.clone()
+        },
+        Options {
+            start: Some(1.),
+            ..o.clone()
+        },
+        Options {
+            codec: "h265".into(),
+            ..o.clone()
+        },
+    ] {
+        let p = plan(&i, &changed);
+        assert!(!p.copy);
+        assert_eq!(p.max_bytes, i.bytes)
+    }
+    for changed in [
+        Info {
+            hdr: true,
+            ..i.clone()
+        },
+        Info {
+            audio_codec: "vorbis".into(),
+            ..i.clone()
+        },
+        Info {
+            pix_fmt: "yuv444p".into(),
+            ..i
+        },
+    ] {
+        assert!(!plan(&changed, &o).copy)
+    }
+}
+#[test]
+fn rotation_hdr_and_mirrored_inputs() {
+    let data = json!({"format":{"duration":"10"},"streams":[{"codec_type":"video","index":0,"disposition":{"attached_pic":1}},
+ {"codec_type":"video","index":1,"width":1440,"height":1080,"sample_aspect_ratio":"4:3","avg_frame_rate":"0/0","r_frame_rate":"30000/1001",
+ "codec_name":"hevc","pix_fmt":"yuv420p10le","color_transfer":"smpte2084","side_data_list":[{"rotation":-90,"displaymatrix":"000: -1 0 0\n001: 0 1 0"}]}]});
+    let i = probe::parse(Path::new("clip.mov"), 20_000_000, &data).unwrap();
+    assert_eq!(i.video_index, 1);
+    assert_eq!(
+        i.dim(),
+        Dim {
+            width: 1080,
+            height: 1920
+        }
+    );
+    assert!(i.mirrored && i.hdr && !video::cuda_fits(&i));
+    assert_eq!(i.turn, 90);
+    assert!((i.fps - 29.97).abs() < 0.001);
+    let p = plan(&i, &Options::default());
+    let f = video::filters(&i, &p, false, false);
+    assert!(f.contains("tonemap=hable") && f.contains("colorspace=bt709"));
+}
+#[test]
+fn hardware_order_and_filters() {
+    let kinds = |os| {
+        video::candidates(os)
+            .iter()
+            .map(|h| (h.kind, h.extra))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        kinds("windows"),
+        vec![
+            ("nvenc", true),
+            ("nvenc", false),
+            ("qsv", false),
+            ("amf", false)
+        ]
+    );
+    assert_eq!(kinds("linux").last(), Some(&("vaapi", false)));
+    assert_eq!(kinds("macos"), vec![("videotoolbox", false)]);
+    let f = video::filters(&game(), &plan(&game(), &Options::default()), true, false);
+    assert!(f.contains("scale_cuda") && !f.contains("hwdownload"));
+    let mut c = Command::new("ffmpeg");
+    video::candidates("windows")[0].args(&mut c, "h264", 1e6);
+    let argv = c
+        .get_args()
+        .map(|s| s.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ");
+    for pair in [
+        "-preset p5",
+        "-multipass fullres",
+        "-spatial-aq 1",
+        "-temporal-aq 1",
+        "-rc-lookahead 32",
+    ] {
+        assert!(argv.contains(pair))
+    }
+}
+#[test]
+fn cpu_encoders() {
+    for (codec, encoder) in [
+        ("h264", "libx264"),
+        ("h265", "libx265"),
+        ("vp9", "libvpx-vp9"),
+        ("av1", "libaom-av1"),
+    ] {
+        let mut c = Command::new("ffmpeg");
+        video::cpu(&mut c, codec, 1e6, 2);
+        assert!(c.get_args().any(|a| a == encoder));
+    }
+}
+fn fixture() -> Result<(tempfile::TempDir, setup::Tools, Info)> {
+    let t = setup::resolve(None).expect("Provide ffmpeg and ffprobe on PATH or in bin/");
+    let d = tempfile::tempdir()?;
+    let f = d.path().join("clip.mp4");
+    assert!(command(&t.ffmpeg)
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=640x360:r=30:d=2,noise=alls=8:allf=t",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=d=2",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "12",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-metadata",
+            "title=Private title"
+        ])
+        .arg(&f)
+        .status()?
+        .success());
+    let i = t.probe(&f, &Job::default())?;
+    Ok((d, t, i))
+}
+#[test]
+fn failure_cancel_success_and_racing_collision() -> Result<()> {
+    let (d, t, i) = fixture()?;
+    let o = Options {
+        copy: false,
+        ..Default::default()
+    };
+    let planted = d.path().join("clip (10MB).partial.mp4");
+    let output = d.path().join("clip (10MB).mp4");
+    fs::write(&planted, b"keep me")?;
+    let clean = || {
+        assert_eq!(fs::read(&planted).unwrap(), b"keep me");
+        assert!(!fs::read_dir(d.path()).unwrap().flatten().any(|f| f
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".video-shrink-")));
+    };
+    let gone = Info {
+        file: d.path().join("gone.mp4"),
+        ..i.clone()
+    };
+    assert!(encode(&t, &gone, &o, d.path(), &Job::default(), None, |_| {}).is_err());
+    clean();
+    let job = Job::default();
+    let err = encode(&t, &i, &o, d.path(), &job, None, |_| job.cancel()).unwrap_err();
+    assert_eq!(err.to_string(), "Cancelled");
+    clean();
+    let result = encode(&t, &i, &o, d.path(), &Job::default(), None, |_| {
+        if !output.exists() {
+            fs::write(&output, b"mine").unwrap()
+        }
+    })?;
+    assert_eq!(fs::read(&output)?, b"mine");
+    assert_eq!(result.file, d.path().join("clip (10MB 2).mp4"));
+    clean();
+    Ok(())
+}
+#[test]
+fn remux_exact_limit_and_one_byte_over() -> Result<()> {
+    let (d, t, mut i) = fixture()?;
+    let run = |i: &Info, limit| {
+        encode(
+            &t,
+            i,
+            &Options {
+                target_bytes: Some(limit as f64),
+                ..Default::default()
+            },
+            d.path(),
+            &Job::default(),
+            None,
+            |_| {},
+        )
+    };
+    let baseline = run(&i, 10_000_000)?;
+    assert!(baseline.plan.copy);
+    assert!(!fs::read(&baseline.file)?
+        .windows(13)
+        .any(|s| s == b"Private title"));
+    // Simulate a source growing after probing. FFmpeg actually writes the measured baseline bytes.
+    i.bytes = baseline.bytes;
+    let exact = run(&i, i.bytes)?;
+    assert!(exact.plan.copy && exact.bytes == baseline.bytes);
+    i.bytes -= 1;
+    assert!(
+        plan(
+            &i,
+            &Options {
+                target_bytes: Some(i.bytes as f64),
+                ..Default::default()
+            }
+        )
+        .copy
+    );
+    let smaller = run(&i, i.bytes)?;
+    assert!(!smaller.plan.copy && smaller.bytes <= i.bytes);
+    assert_eq!(fs::metadata(smaller.file)?.len(), smaller.bytes);
+    Ok(())
+}
+#[test]
+fn failed_driver_falls_back_to_real_two_pass_cpu() -> Result<()> {
+    let (d, t, i) = fixture()?;
+    let unavailable = video::Hardware {
+        kind: "unavailable",
+        label: "Missing",
+        extra: false,
+    };
+    let o = Options {
+        copy: false,
+        gpu: true,
+        ..Default::default()
+    };
+    let out = encode(
+        &t,
+        &i,
+        &o,
+        d.path(),
+        &Job::default(),
+        Some(unavailable),
+        |_| {},
+    )?;
+    assert!(!out.plan.copy && out.plan.gpu.is_none() && out.bytes <= i.bytes);
+    assert_eq!(t.probe(&out.file, &Job::default())?.codec, "h264");
+    Ok(())
+}
+#[test]
+fn no_private_paths_in_public_files() -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let output = Command::new("git")
+        .current_dir(root)
+        .args(["ls-files", "-cz", "--others", "--exclude-standard"])
+        .output()?;
+    assert!(output.status.success());
+    let path = dirs::home_dir()
+        .unwrap()
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
+    let mut checked = 0;
+    for name in output.stdout.split(|b| *b == 0).filter(|s| !s.is_empty()) {
+        let name = std::str::from_utf8(name)?;
+        let file = root.join(name);
+        if !file.is_file() {
+            continue;
+        }
+        let data = String::from_utf8_lossy(&fs::read(file)?)
+            .to_lowercase()
+            .replace('\\', "/")
+            .replace("//", "/");
+        assert!(
+            !data.contains(&path) && !data.contains(&["pc", "custom"].join("_")),
+            "{name}"
+        );
+        checked += 1;
+    }
+    assert!(checked >= 20);
+    Ok(())
+}
+#[test]
+fn ipc_shapes_match_renderer() {
+    for req in [
+        json!({"op":"ready"}),
+        json!({"op":"copyFiles","arg":[1]}),
+        json!({"op":"start","arg":{"ids":[1],"opts":{"targetBytes":1234567.5,"start":null,"end":null}}}),
+    ] {
+        serde_json::from_value::<crate::batch::Request>(req).unwrap();
+    }
+}
