@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest, bundle: nsis, arch: x86_64 }
-          - { name: Mac-arm64, os: macos-latest, bundle: 'app,dmg', arch: aarch64, suffix: mac-arm64.dmg }
+          - { name: Mac-arm64, os: macos-15-intel, bundle: 'app,dmg', arch: aarch64, rust_target: aarch64-apple-darwin, suffix: mac-arm64.dmg }
           - { name: Mac-x64, os: macos-15-intel, bundle: 'app,dmg', arch: x86_64, suffix: mac-x64.dmg }
           - { name: Linux, os: ubuntu-24.04, bundle: appimage, arch: x86_64, suffix: linux-x64.AppImage }
     defaults:
@@ -26,6 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -39,19 +41,25 @@ jobs:
           version=$(node -p "require('./src-tauri/tauri.conf.json').version")
           echo "VERSION=$version" >> "$GITHUB_ENV"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
-          rustc -vV | grep '^host: ${{ matrix.arch }}-'
+          if [[ -z "${{ matrix.rust_target }}" ]]; then rustc -vV | grep '^host: ${{ matrix.arch }}-'; fi
           node --test test/*.test.js
       - name: Test the actual setup and keep the verified pair for local encodes
+        if: matrix.rust_target == ''
         run: |
           export SHRINK_NEW_TEST_BIN="$(node -p "require('path').resolve('bin')")"
           cargo test --locked --manifest-path src-tauri/Cargo.toml --features verify-download pinned_download_installs_and_reopens_offline
           echo "$SHRINK_NEW_TEST_BIN" >> "$GITHUB_PATH"
       - name: Unit and end-to-end tests
+        if: matrix.rust_target == ''
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml -- --test-threads=1
       - name: Build Tauri bundle
         run: |
           export CARGO_ENCODED_RUSTFLAGS="$(node -p "['--remap-path-prefix='+require('os').homedir()+'=/user','--remap-path-prefix='+process.cwd()+'=/video-shrink'].join(String.fromCharCode(31))")"
-          npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --bundles ${{ matrix.bundle }} -- --locked
+          if [[ -n "${{ matrix.rust_target }}" ]]; then
+            npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --target ${{ matrix.rust_target }} --bundles ${{ matrix.bundle }} -- --locked
+          else
+            npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --bundles ${{ matrix.bundle }} -- --locked
+          fi
           mkdir -p dist
       - uses: actions/setup-python@v6
         if: runner.os == 'Windows'
@@ -80,8 +88,15 @@ jobs:
       - name: Check the Mac bundle
         if: runner.os == 'macOS'
         run: |
-          "src-tauri/target/release/bundle/macos/Video Shrink.app/Contents/MacOS/VideoShrink" --smoke
-          cp src-tauri/target/release/bundle/dmg/*.dmg "dist/VideoShrink-$VERSION-${{ matrix.suffix }}"
+          if [[ -n "${{ matrix.rust_target }}" ]]; then
+            base="src-tauri/target/${{ matrix.rust_target }}/release/bundle"
+            file "$base/macos/Video Shrink.app/Contents/MacOS/VideoShrink" | grep -q 'arm64'
+            test -f "$base/macos/Video Shrink.app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
+          else
+            base="src-tauri/target/release/bundle"
+            "$base/macos/Video Shrink.app/Contents/MacOS/VideoShrink" --smoke
+          fi
+          cp "$base"/dmg/*.dmg "dist/VideoShrink-$VERSION-${{ matrix.suffix }}"
       - name: Check the AppImage
         if: runner.os == 'Linux'
         run: |
