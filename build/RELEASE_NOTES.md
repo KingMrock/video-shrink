@@ -1,15 +1,14 @@
 Drop videos, pick where they are going, paste the smaller files in the chat. Video work stays on your computer.
 
-The new Rust and Tauri v2 app uses your system webview. The Windows installer is 1.3 MB, down
-from 152.3 MB. It includes no Electron or FFmpeg. It uses your existing FFmpeg and ffprobe or
-offers a one-time, SHA-256 verified GPLv3+ download (about 92 MB on Windows, 57–68 MB on macOS
-or 65 MB on Linux). Windows may need WebView2 if missing. After setup the app works offline.
+**What's new in v1.0.1:**
+- **Switched Windows installer to standard WiX `.msi`** (replacing the unsigned NSIS stub that triggered Windows Defender's `!ml` heuristic false positive).
+- **Added GitHub Build Provenance Attestations** (`actions/attest-build-provenance`) for every release file — verify any download cryptographically with `gh attestation verify <file> -R KingMrock/video-shrink`.
 
-The original 102 MB launch test took 4 s on GPU and 15 s on CPU to get under 10 MB.
+Native Rust + Tauri v2 app using your system webview (no Electron, no bundled FFmpeg). It uses your existing FFmpeg and ffprobe or offers a one-time, SHA-256 verified GPLv3+ download (about 92 MB on Windows, 57–68 MB on macOS, or 65 MB on Linux). After setup, all video work runs offline.
 
 | System | File |
 |---|---|
-| Windows 10 and 11, 64-bit | `win-x64-setup.exe` (double-click: it installs and opens) |
+| Windows 10 and 11, 64-bit | `win-x64.msi` (standard WiX Windows Installer) |
 | Windows, portable | `win-x64.zip` (unzip the whole folder, open `VideoShrink.exe`) |
 | Mac with an Apple chip | `mac-arm64.dmg` |
 | Mac with an Intel chip | `mac-x64.dmg` |

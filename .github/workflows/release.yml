@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, os: windows-latest, bundle: nsis, arch: x86_64 }
+          - { name: Windows, os: windows-latest, bundle: msi, arch: x86_64 }
           - { name: Mac-arm64, os: macos-15-intel, bundle: 'app,dmg', arch: aarch64, rust_target: aarch64-apple-darwin, suffix: mac-arm64.dmg }
           - { name: Mac-x64, os: macos-15-intel, bundle: 'app,dmg', arch: x86_64, suffix: mac-x64.dmg }
           - { name: Linux, os: ubuntu-24.04, bundle: appimage, arch: x86_64, suffix: linux-x64.AppImage }
@@ -65,26 +65,27 @@ jobs:
         if: runner.os == 'Windows'
         with:
           python-version: '3.11'
-      - name: Package Windows and check per-user installation
+      - name: Package Windows and check MSI installation
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           & (Join-Path $env:pythonLocation 'python.exe') build/package-windows.py
           if ($LASTEXITCODE) { throw 'Windows packaging failed' }
-          $setup = (Get-Item dist/*-setup.exe).FullName
-          $p = Start-Process $setup -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
-          if ($p.ExitCode) { throw 'Installation failed' }
-          $dir = Join-Path $env:LOCALAPPDATA 'Video Shrink'
-          foreach ($folder in 'Desktop','Programs') {
-            $link = Join-Path ([Environment]::GetFolderPath($folder)) 'Video Shrink.lnk'
-            if (!(Test-Path $link)) { throw "Missing $link" }
-          }
-          foreach ($exe in (Join-Path $dir 'VideoShrink.exe'),(Resolve-Path dist/VideoShrink.exe).Path) {
+          $msi = (Get-Item dist/*.msi).FullName
+          $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn', '/norestart') -Wait -PassThru
+          if ($p.ExitCode) { throw "MSI installation failed ($($p.ExitCode))" }
+          $installed = @(
+            (Join-Path $env:ProgramFiles 'Video Shrink\VideoShrink.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Video Shrink\VideoShrink.exe')
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (!$installed) { throw 'Installed VideoShrink.exe not found after MSI install' }
+          foreach ($exe in $installed,(Resolve-Path dist/VideoShrink.exe).Path) {
             $p = Start-Process $exe -ArgumentList '--smoke' -WindowStyle Hidden -Wait -PassThru
-            if ($p.ExitCode) { throw 'Encode smoke failed' }
+            if ($p.ExitCode) { throw "Encode smoke failed for $exe" }
           }
-          Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait -WindowStyle Hidden
-          if (Test-Path (Join-Path $dir 'VideoShrink.exe')) { throw 'Uninstall failed' }
+          $p = Start-Process msiexec.exe -ArgumentList @('/x', "`"$msi`"", '/qn', '/norestart') -Wait -PassThru
+          if ($p.ExitCode) { throw "MSI uninstall failed ($($p.ExitCode))" }
+          if (Test-Path $installed) { throw 'Uninstall failed' }
       - name: Check the Mac bundle
         if: runner.os == 'macOS'
         run: |
@@ -107,7 +108,7 @@ jobs:
           name: ${{ matrix.name }}
           path: |
             dist/*.zip
-            dist/*-setup.exe
+            dist/*.msi
             dist/*.dmg
             dist/*.AppImage
           if-no-files-found: error
@@ -118,16 +119,25 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
+      - name: Checksums
+        run: |
+          cd files
+          sha256sum -- * > SHA256SUMS.txt
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'files/*'
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd files
-          sha256sum -- * > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Video Shrink ${GITHUB_REF_NAME#v}" --notes-file ../build/RELEASE_NOTES.md -- *

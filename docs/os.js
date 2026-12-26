@@ -2,7 +2,7 @@
 // Puts the visitor's own system on the big button. Without JavaScript, the button opens the release page.
 (function (root) {
   const ABOUT = {
-    windows: ['Download for Windows', '1.3 MB installer for 64-bit Windows 10 and 11. Installs for your account.'],
+    windows: ['Download for Windows (.msi)', 'Native Rust Windows installer (.msi) with GitHub build provenance attestation.'],
     mac: ['Download for Mac', 'For Macs with an Apple chip (M1 and later). Intel Macs: use the link below.'],
     linux: ['Download for Linux', 'AppImage, for 64-bit PCs.'],
   };

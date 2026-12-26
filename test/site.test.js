@@ -23,20 +23,17 @@ test('the page recognises the visitor\'s system', () => {
 
 test('download links name the files of this version', () => {
   const links = [...read('docs/index.html').matchAll(/releases\/download\/v([\d.]+)\/([^"]+)"/g)];
-  assert.deepEqual(links.map((m) => m[2]), ['win-x64-setup.exe', 'win-x64.zip', 'mac-arm64.dmg', 'mac-x64.dmg', 'linux-x64.AppImage'].map((f) => `VideoShrink-${version}-${f}`));
+  assert.deepEqual(links.map((m) => m[2]), ['win-x64.msi', 'win-x64.zip', 'mac-arm64.dmg', 'mac-x64.dmg', 'linux-x64.AppImage'].map((f) => `VideoShrink-${version}-${f}`));
   assert.ok(links.every((m) => m[1] === version));
-  assert.match(read('docs/index.html'), /data-os="windows" href="[^"]+-setup\.exe"/, 'the big button offers the installer');
+  assert.match(read('docs/index.html'), /data-os="windows" href="[^"]+\.msi"/, 'the big button offers the MSI installer');
   const inReadme = [...read('README.md').matchAll(/releases\/download\/v([\d.]+)\/([^)]+)\)/g)];
   assert.deepEqual(inReadme.map((m) => m[2]).sort(), links.map((m) => m[2]).sort());
   assert.ok(inReadme.every((m) => m[1] === version));
 });
 
-test('the Windows installer needs no administrator and no questions', () => {
+test('the Windows installer uses WiX MSI and bundles required notices', () => {
   const { bundle, build } = require('../src-tauri/tauri.conf.json');
-  assert.equal(bundle.windows.nsis.installMode, 'currentUser');
-  const hooks = read('src-tauri/' + bundle.windows.nsis.installerHooks);
-  assert.match(hooks, /StrCpy [$]PassiveMode 1/);
-  assert.match(hooks, /NSIS_HOOK_POSTINSTALL/);
+  assert.equal(bundle.windows.wix.language, 'en-US');
   assert.equal(build.frontendDist, '../src');
   assert.deepEqual(Object.values(bundle.resources).sort(), ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'licenses/GPL-3.0.txt']);
 });
