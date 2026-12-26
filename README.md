@@ -13,15 +13,15 @@ then paste the smaller files straight into the chat.
 
 | Your computer | Direct download | How to open it |
 |---|---|---|
-| **Windows** | **[Download for Windows (.msi)](https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-win-x64.msi)** | Standard WiX `.msi` installer (replaced NSIS in v1.0.1 to avoid unsigned NSIS false positives). First time only if SmartScreen asks: *More info* → *Run anyway*. |
-| Windows (portable .zip) | [Download the .zip](https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-win-x64.zip) | Nothing to install: unzip the whole folder, double-click `VideoShrink.exe`. |
-| Mac (M1 / M2 / M3 / M4) | [Download for Apple Silicon (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-mac-arm64.dmg) | Open the `.dmg`, drag Video Shrink to Applications. First time only: *System Settings → Privacy & Security → Open Anyway*. |
-| Mac (Intel) | [Download for Intel Mac (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-mac-x64.dmg) | Same as above. |
-| Linux | [Download for Linux (.AppImage)](https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-linux-x64.AppImage) | Right-click → *Allow executing as program* (or `chmod +x`), then double-click. |
+| **Windows** | **[Download for Windows (.msi)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.0/VideoShrink-1.1.0-win-x64.msi)** | Standard WiX `.msi` installer (replaced NSIS in v1.0.1 to avoid unsigned NSIS false positives). First time only if SmartScreen asks: *More info* → *Run anyway*. |
+| Windows (portable .zip) | [Download the .zip](https://github.com/KingMrock/video-shrink/releases/download/v1.1.0/VideoShrink-1.1.0-win-x64.zip) | Nothing to install: unzip the whole folder, double-click `VideoShrink.exe`. |
+| Mac (M1 / M2 / M3 / M4) | [Download for Apple Silicon (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.0/VideoShrink-1.1.0-mac-arm64.dmg) | Open the `.dmg`, drag Video Shrink to Applications. First time only: *System Settings → Privacy & Security → Open Anyway*. |
+| Mac (Intel) | [Download for Intel Mac (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.0/VideoShrink-1.1.0-mac-x64.dmg) | Same as above. |
+| Linux | [Download for Linux (.AppImage)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.0/VideoShrink-1.1.0-linux-x64.AppImage) | Right-click → *Allow executing as program* (or `chmod +x`), then double-click. |
 
 **Verify the build came untouched from this public repo:** every release file is built on GitHub Actions and signed with [GitHub Build Provenance Attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations):
 ```sh
-gh attestation verify VideoShrink-2.0.0-win-x64.msi -R KingMrock/video-shrink
+gh attestation verify VideoShrink-1.1.0-win-x64.msi -R KingMrock/video-shrink
 ```
 
 **One-time setup.** Video Shrink looks for FFmpeg and ffprobe beside the app, in its cache,
