@@ -5,7 +5,7 @@ pub const LADDER: [u32; 8] = [2160, 1440, 1080, 720, 540, 480, 360, 240];
 pub const GIF_LADDER: [u32; 8] = [720, 640, 540, 480, 360, 270, 240, 180];
 const FILL: f64 = 0.985;
 const MIN_VIDEO: f64 = 50_000.;
-const HALVE_FPS_BELOW: f64 = 0.065;
+const HALVE_FPS_BELOW: f64 = 0.032;
 const GIF_BYTES_PER_PIXEL_FRAME: f64 = 0.16;
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -106,6 +106,9 @@ pub struct Plan {
     pub audio_bps: f64,
     pub gpu: Option<&'static str>,
     pub cuda: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_backend: Option<&'static str>,
+    pub mono_audio: bool,
 }
 impl Info {
     pub fn dim(&self) -> Dim {
@@ -137,12 +140,11 @@ impl Info {
         typical.min(0.7 * self.source_scale(dim, fps, codec))
     }
     fn compatible(&self, o: &Options, codec: &str) -> bool {
-        codec == "h264"
+        (codec == "h264" && self.codec == "h264" || codec == "h265" && self.codec == "hevc")
             && o.audio != "none"
             && matches!(o.res.as_str(), "auto" | "source")
             && o.fps.parse::<f64>().unwrap_or_default() <= 0.
             && matches!(o.container.as_str(), "mp4" | "")
-            && self.codec == "h264"
             && matches!(self.pix_fmt.as_str(), "yuv420p" | "yuvj420p")
             && !self.hdr
             && matches!(
@@ -278,7 +280,12 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
             return p;
         }
         p.fits_already = !p.trimmed && i.bytes <= p.target_bytes;
-        if p.fits_already && o.copy && i.compatible(o, codec) {
+        if p.fits_already
+            && start == 0.
+            && duration == i.duration
+            && o.copy
+            && i.compatible(o, codec)
+        {
             return Plan {
                 copy: true,
                 dim: i.dim(),
@@ -310,8 +317,9 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
         if o.res == "auto"
             && o.fps == "auto"
             && i.fps >= 50.
-            && (room / (dim.pixels() * fps * eff(codec)) < HALVE_FPS_BELOW
-                || dim.short() < 720.min(short))
+            && (dim.short() < 540.min(short)
+                || (dim.short() < 720.min(short)
+                    && room / (dim.pixels() * fps * eff(codec)) < HALVE_FPS_BELOW))
         {
             p.fps = i.fps / 2.;
             (dim, a, room) = fit(p.fps);
@@ -352,4 +360,22 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
         p.warning = "This would not make the file smaller. Lower the resolution or quality."
     }
     p
+}
+pub fn reclaim_mono(i: &Info, p: &mut Plan) {
+    if p.audio_bps <= 64e3 || p.max_bytes == 0 || p.duration <= 0. {
+        return;
+    }
+    let mono_rate = if p.video_bps + p.audio_bps < 500e3 {
+        48e3
+    } else {
+        64e3
+    };
+    let saved = (p.audio_bps - mono_rate).max(0.);
+    if saved > 0. {
+        p.audio_bps = mono_rate;
+        p.mono_audio = true;
+        p.video_bps = (p.video_bps + saved)
+            .min(i.source_scale(p.dim, p.fps, p.codec).max(MIN_VIDEO));
+        p.estimate = (p.video_bps + p.audio_bps) * p.duration / 8. + p.overhead;
+    }
 }

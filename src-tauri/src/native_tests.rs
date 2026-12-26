@@ -1,0 +1,322 @@
+use crate::{
+    encode::{encode, NeedsTools},
+    mp4,
+    plan::Options,
+    process::Job,
+    setup,
+};
+use anyhow::{ensure, Result};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::atomic::Ordering,
+    time::Instant,
+};
+
+const MARKERS: [&str; 5] = [
+    "+48.8577",
+    "Private title",
+    "2026-07-14",
+    "com.apple.quicktime.location",
+    "Secret handler",
+];
+
+fn fixture(t: &setup::Tools, path: &Path, large: bool, hevc: bool) -> Result<()> {
+    let mut c = setup::command(&t.ffmpeg);
+    c.args([
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        if large {
+            "testsrc2=s=1920x1080:r=30:d=6"
+        } else {
+            "testsrc2=s=640x360:r=30:d=2"
+        },
+        "-f",
+        "lavfi",
+        "-i",
+        if large {
+            "sine=d=6:r=48000"
+        } else {
+            "sine=d=2"
+        },
+        "-c:v",
+        if hevc { "libx265" } else { "libx264" },
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "13",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-metadata",
+        "location=+48.8577+002.2950/",
+        "-metadata",
+        "title=Private title",
+        "-metadata:s:v:0",
+        "handler_name=Secret handler",
+        "-metadata",
+        "creation_time=2026-07-14T12:00:00Z",
+    ]);
+    if hevc {
+        c.args(["-x265-params", "pools=2:log-level=error", "-tag:v", "hvc1"]);
+    }
+    if path.extension().unwrap() == "mp4" {
+        c.args([
+            "-movflags",
+            "use_metadata_tags",
+            "-metadata",
+            "com.apple.quicktime.location.ISO6709=+48.8577+002.2950/",
+        ]);
+    }
+    ensure!(c.arg(path).status()?.success(), "fixture failed");
+    Ok(())
+}
+
+fn inspect(t: &setup::Tools, input: &Path, output: &Path, copy: bool) -> Result<()> {
+    let i = t.probe(input, &Job::default())?;
+    let o = t.probe(output, &Job::default())?;
+    assert_eq!(o.codec, if copy { i.codec.as_str() } else { "h264" });
+    assert_eq!(o.audio_codec, "aac");
+    assert!(
+        (i.duration - o.duration).abs() < 0.2,
+        "duration {} vs {}",
+        i.duration,
+        o.duration
+    );
+    let bytes = fs::read(output)?;
+    let tags = setup::command(&t.ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format_tags:stream_tags",
+            "-of",
+            "json",
+        ])
+        .arg(output)
+        .output()?;
+    assert!(tags.status.success());
+    let tags = String::from_utf8_lossy(&tags.stdout);
+    for marker in MARKERS {
+        assert!(
+            !tags.contains(marker) && !bytes.windows(marker.len()).any(|s| s == marker.as_bytes()),
+            "Leaked {marker}"
+        );
+    }
+    let find = |k: &[u8]| bytes.windows(4).position(|s| s == k).unwrap();
+    assert!(find(b"moov") < find(b"mdat"));
+    assert!(!tags.contains("creation_time"));
+    assert!(setup::command(&t.ffmpeg)
+        .args(["-v", "error", "-xerror", "-i"])
+        .arg(output)
+        .args(["-f", "null", "-"])
+        .status()?
+        .success());
+    println!(
+        "ffprobe + full decode: {} / {} {}x{} {:.3}s, {} bytes, zero location markers",
+        o.codec, o.audio_codec, o.width, o.height, o.duration, o.bytes
+    );
+    Ok(())
+}
+
+// The parent alone can prepare fixtures and independently probe/decode the
+// results. The actual engine runs in a fresh test process with an empty PATH.
+#[test]
+fn offline_engine() -> Result<()> {
+    if let Some(dir) = std::env::var_os("SHRINK_OFFLINE_CHILD").map(PathBuf::from) {
+        assert_eq!(std::env::var_os("PATH").unwrap_or_default(), "");
+        for (name, copy, codec) in [
+            ("clip.mp4", true, "h264"),
+            ("phone.mov", true, "h265"),
+            ("large.mp4", false, "h264"),
+        ] {
+            if !copy && !cfg!(windows) {
+                continue;
+            }
+            let file = dir.join(name);
+            let start = Instant::now();
+            let i = mp4::probe(&file)?;
+            let target = if copy {
+                i.bytes
+            } else if i.duration > 10. {
+                10_000_000
+            } else {
+                1_500_000
+            };
+            assert!(copy || i.bytes > target);
+            let o = Options {
+                target_bytes: Some(target as f64),
+                codec: codec.into(),
+                gpu: true,
+                ..Default::default()
+            };
+            let mut steps = 0;
+            let mut tries = 0;
+            let out = encode(None, &i, &o, &dir, &Job::default(), None, |p| {
+                if p.fraction > 0. && p.fraction < 1. {
+                    steps += 1;
+                }
+                tries = p.attempt;
+            })?;
+            let elapsed = start.elapsed();
+            assert_eq!(out.plan.copy, copy);
+            assert!(copy || steps > 1);
+            assert!(
+                out.bytes > 0 && out.bytes <= target && out.bytes == fs::metadata(&out.file)?.len()
+            );
+            assert_eq!(setup::COMMANDS.load(Ordering::Relaxed), 0);
+            println!("PATH empty, commands=0, {name}, {} -> {} <= {target}, {:.2} ms, attempts={tries}, intermediate progress={steps}",i.bytes,out.bytes,elapsed.as_secs_f64()*1000.);
+            fs::rename(out.file, dir.join(format!("result-{name}.mp4")))?;
+            if !copy {
+                let cancel = Job::default();
+                let err = encode(None, &i, &o, &dir, &cancel, None, |p| {
+                    if p.fraction > 0.05 {
+                        cancel.cancel()
+                    }
+                })
+                .unwrap_err();
+                assert_eq!(err.to_string(), "Cancelled");
+                assert!(!fs::read_dir(&dir)?.flatten().any(|e| e
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".video-shrink-")));
+            }
+        }
+        return Ok(());
+    }
+    let dir = tempfile::tempdir()?;
+    let t = setup::resolve(None).expect("fixture tools");
+    let mut files = vec!["clip.mp4", "phone.mov"];
+    if cfg!(windows) {
+        files.push("large.mp4");
+    }
+    for name in &files {
+        let input = dir.path().join(name);
+        fixture(&t, &input, *name == "large.mp4", *name == "phone.mov")?;
+        assert!(fs::read(input)?.windows(8).any(|s| s == b"+48.8577"));
+    }
+    let status = Command::new(std::env::current_exe()?)
+        .args(["--exact", "native_tests::offline_engine", "--nocapture"])
+        .env("SHRINK_OFFLINE_CHILD", dir.path())
+        .env("PATH", "")
+        .current_dir(dir.path())
+        .status()?;
+    assert!(status.success());
+    for name in files {
+        inspect(
+            &t,
+            &dir.path().join(name),
+            &dir.path().join(format!("result-{name}.mp4")),
+            name != "large.mp4",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn fallback_and_no_overwrite() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let t = setup::resolve(None).expect("fixture tools");
+    let f = d.path().join("clip.mp4");
+    fixture(&t, &f, false, false)?;
+    let i = mp4::probe(&f)?;
+    let other = d.path().join("clip (clean).mp4");
+    fs::write(&other, b"mine")?;
+    let job = Job::default();
+    let out = encode(None, &i, &Options::default(), d.path(), &job, None, |_| {})?;
+    assert_eq!(fs::read(other)?, b"mine");
+    assert!(out.file.ends_with("clip (clean 2).mp4"));
+    for opts in [
+        Options {
+            start: Some(0.001),
+            ..Default::default()
+        },
+        Options {
+            codec: "av1".into(),
+            ..Default::default()
+        },
+    ] {
+        assert!(encode(None, &i, &opts, d.path(), &job, None, |_| {})
+            .unwrap_err()
+            .is::<NeedsTools>());
+    }
+    let mut b = fs::read(&f)?;
+    b.extend(b"\0\0\0\x08zzzz");
+    fs::write(&f, b)?;
+    assert!(mp4::probe(&f).is_err());
+    assert!(
+        encode(None, &i, &Options::default(), d.path(), &job, None, |_| {})
+            .unwrap_err()
+            .is::<NeedsTools>()
+    );
+    let out = encode(&t, &i, &Options::default(), d.path(), &job, None, |_| {})?;
+    assert!(out.plan.copy);
+    assert_eq!(t.probe(&out.file, &job)?.codec, "h264");
+    Ok(())
+}
+
+#[test]
+fn malformed_media_is_never_published() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let t = setup::resolve(None).expect("fixture tools");
+    let f = d.path().join("clip.mp4");
+    fixture(&t, &f, false, false)?;
+    let info = mp4::probe(&f)?;
+    let bytes = fs::read(&f)?;
+    let chunks = bytes.windows(4).rposition(|b| b == b"stco").unwrap();
+    let mut broken = bytes.clone();
+    broken[chunks + 12..chunks + 16].copy_from_slice(&u32::MAX.to_be_bytes());
+    let mut fragmented = bytes.clone();
+    fragmented.extend(b"\0\0\0\x08moof");
+    for bad in [
+        broken,
+        fragmented,
+        bytes[..bytes.len() - 1].to_vec(),
+        b"\0\0\0\x01moov".to_vec(),
+    ] {
+        fs::write(&f, bad)?;
+        assert!(mp4::probe(&f).is_err());
+        assert!(encode(
+            None,
+            &info,
+            &Options::default(),
+            d.path(),
+            &Job::default(),
+            None,
+            |_| {}
+        )
+        .is_err());
+        assert_eq!(fs::read_dir(d.path())?.count(), 1);
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_retries_an_oversized_first_attempt() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let t = setup::resolve(None).expect("fixture tools");
+    let f = d.path().join("large.mp4");
+    fixture(&t, &f, true, false)?;
+    let i = mp4::probe(&f)?;
+    let o = Options {
+        target_bytes: Some(1_500_000.),
+        ..Default::default()
+    };
+    let mut plan = crate::plan::plan(&i, &o);
+    // Deliberately overshoot the first request to exercise real disk feedback.
+    plan.video_bps *= 2.;
+    let out = d.path().join("output.mp4");
+    let mut last = 0;
+    crate::mf::transcode(&i, &o, &mut plan, &out, &Job::default(), &mut |p| {
+        last = p.attempt
+    })?;
+    assert!(last > 1);
+    assert!(fs::metadata(&out)?.len() <= plan.max_bytes);
+    inspect(&t, &f, &out, false)
+}

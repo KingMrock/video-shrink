@@ -1,6 +1,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod batch;
 mod encode;
+#[cfg(windows)]
+mod mf;
+mod mp4;
+#[cfg(test)]
+mod native_tests;
 mod plan;
 mod platform;
 mod probe;
@@ -43,6 +48,16 @@ fn main() {
             }
         }
         match smoke::run(&args[1..]) {
+            Ok(row) => println!("{row}"),
+            Err(e) => {
+                eprintln!("{e:#}");
+                std::process::exit(1)
+            }
+        }
+        return;
+    }
+    if args.first().is_some_and(|s| s == "--bench") {
+        match smoke::bench(&args[1..]) {
             Ok(row) => println!("{row}"),
             Err(e) => {
                 eprintln!("{e:#}");

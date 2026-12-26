@@ -69,7 +69,7 @@ pub fn run(args: &[OsString]) -> Result<Value> {
     let mut steps = 0;
     let mut tries = 0;
     let began = Instant::now();
-    let out = encode(&tools, &i, &opts, dir.path(), &job, hw, |p| {
+    let out = encode(Some(&tools), &i, &opts, dir.path(), &job, hw, |p| {
         steps += 1;
         tries = p.attempt;
     })?;
@@ -88,4 +88,110 @@ pub fn run(args: &[OsString]) -> Result<Value> {
         "Smoke failed: {row}"
     );
     Ok(row)
+}
+
+/// Headless CLI benchmark runner exercising the exact desktop probe+plan+encode path.
+/// Usage: VideoShrink --bench <input> <output> <target_bytes> [--gpu] [--codec h264|h265|av1] [--mode size|gif] [--native]
+pub fn bench(args: &[OsString]) -> Result<Value> {
+    let mut positional = Vec::new();
+    let mut gpu = false;
+    let mut native = false;
+    let mut codec = "h264".to_string();
+    let mut mode = "size".to_string();
+    let mut idx = 0;
+    while idx < args.len() {
+        let a = args[idx].to_string_lossy();
+        match a.as_ref() {
+            "--gpu" => gpu = true,
+            "--native" => native = true,
+            "--codec" => {
+                idx += 1;
+                codec = args
+                    .get(idx)
+                    .context("Missing value for --codec")?
+                    .to_string_lossy()
+                    .into_owned();
+            }
+            "--mode" => {
+                idx += 1;
+                mode = args
+                    .get(idx)
+                    .context("Missing value for --mode")?
+                    .to_string_lossy()
+                    .into_owned();
+            }
+            _ => positional.push(args[idx].clone()),
+        }
+        idx += 1;
+    }
+    ensure!(
+        positional.len() == 3,
+        "Usage: --bench <input> <output> <target_bytes> [--gpu] [--codec h264|h265|av1] [--mode size|gif] [--native]"
+    );
+    let source = PathBuf::from(&positional[0]);
+    let dest = PathBuf::from(&positional[1]);
+    let target: u64 = positional[2]
+        .to_string_lossy()
+        .parse()
+        .context("Invalid target_bytes")?;
+    let parent = dest
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    fs::create_dir_all(parent)?;
+    let dir = tempfile::tempdir_in(parent)?;
+    let job = Job::default();
+    let began = Instant::now();
+    let tools = if native {
+        None
+    } else {
+        Some(setup::resolve(None).context("No usable FFmpeg and ffprobe pair")?)
+    };
+    let info = match &tools {
+        Some(t) => t.probe(&source, &job)?,
+        None => crate::mp4::probe(&source)?,
+    };
+    let opts = Options {
+        mode,
+        target_bytes: Some(target as f64),
+        codec: codec.clone(),
+        gpu,
+        ..Default::default()
+    };
+    let hw = if gpu {
+        tools
+            .as_ref()
+            .and_then(|t| video::detect(t, &codec, &job))
+    } else {
+        None
+    };
+    let mut tries = 1;
+    let out = encode(tools.as_ref(), &info, &opts, dir.path(), &job, hw, |p| {
+        tries = p.attempt;
+    })?;
+    if dest.exists() {
+        fs::remove_file(&dest)?;
+    }
+    fs::rename(&out.file, &dest).or_else(|_| {
+        fs::copy(&out.file, &dest)?;
+        let _ = fs::remove_file(&out.file);
+        Ok::<_, std::io::Error>(())
+    })?;
+    let seconds = began.elapsed().as_secs_f64();
+    Ok(json!({
+        "source": info.bytes,
+        "bytes": out.bytes,
+        "seconds": seconds,
+        "codec": out.plan.codec,
+        "gpu": out.plan.gpu,
+        "cuda": out.plan.cuda,
+        "native_backend": out.plan.native_backend,
+        "mono_audio": out.plan.mono_audio,
+        "audio_bps": out.plan.audio_bps,
+        "video_bps": out.plan.video_bps,
+        "dimension": out.plan.dim,
+        "fps": out.plan.fps,
+        "tries": tries,
+        "copy": out.plan.copy,
+    }))
 }

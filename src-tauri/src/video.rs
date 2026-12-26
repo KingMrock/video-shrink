@@ -8,6 +8,16 @@ use serde::Serialize;
 use std::{process::Command, time::Duration};
 
 const TAG: &str = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
+pub const COLOR_OUT: [&str; 8] = [
+    "-color_range",
+    "tv",
+    "-colorspace",
+    "bt709",
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
+];
 pub fn cuda_fits(i: &Info) -> bool {
     !i.interlaced
         && !i.full_range
@@ -19,6 +29,9 @@ pub fn cuda_fits(i: &Info) -> bool {
             "hevc" | "vp9" | "av1" => matches!(i.pix_fmt.as_str(), "yuv420p" | "yuv420p10le"),
             _ => false,
         }
+}
+pub fn cuda_resident(i: &Info, cuda: bool) -> bool {
+    cuda && i.turn == 0 && !i.hdr
 }
 pub fn filters(i: &Info, p: &Plan, cuda: bool, vaapi: bool) -> String {
     let mut f: Vec<String> = Vec::new();
@@ -35,7 +48,7 @@ pub fn filters(i: &Info, p: &Plan, cuda: bool, vaapi: bool) -> String {
         }
         let deep = if i.hdr { "p010le" } else { "nv12" };
         f.push(format!(
-            "scale_cuda=w={w}:h={h}:interp_algo=lanczos:format={deep},setsar=1"
+            "scale_cuda=w={w}:h={h}:interp_algo=lanczos:format={deep}:passthrough=0,setsar=1"
         ));
         if i.turn != 0 || i.hdr {
             f.push(format!("hwdownload,format={deep}"));
@@ -64,10 +77,10 @@ pub fn filters(i: &Info, p: &Plan, cuda: bool, vaapi: bool) -> String {
     if i.hdr {
         f.push(format!("zscale=tin={}:pin=bt2020:min=bt2020nc:rin=tv:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv",i.transfer))
     }
-    if !cuda || i.turn != 0 || i.hdr {
-        f.push("format=yuv420p".into())
+    if !cuda_resident(i, cuda) {
+        f.push("format=yuv420p".into());
+        f.push(TAG.into());
     }
-    f.push(TAG.into());
     if vaapi {
         f.push("format=nv12,hwupload".into())
     }
@@ -133,7 +146,7 @@ impl Hardware {
         }
         Ok(())
     }
-    pub fn args(self, c: &mut Command, codec: &str, b: f64) {
+    pub fn args(self, c: &mut Command, codec: &str, b: f64, size_mode: bool) {
         let family = if codec == "h265" { "hevc" } else { "h264" };
         c.args([
             "-c:v",
@@ -146,15 +159,37 @@ impl Hardware {
                 c.args([
                     "-preset",
                     "p5",
+                    "-tune",
+                    "hq",
                     "-rc",
                     "vbr",
                     "-multipass",
                     "fullres",
                     "-spatial-aq",
                     "1",
+                    "-aq-strength",
+                    "8",
                 ]);
                 if self.extra {
-                    c.args(["-temporal-aq", "1", "-rc-lookahead", "32"]);
+                    c.args([
+                        "-temporal-aq",
+                        "1",
+                        "-rc-lookahead",
+                        "32",
+                        "-bf",
+                        "3",
+                        "-b_ref_mode",
+                        "middle",
+                    ]);
+                }
+                if size_mode {
+                    c.args([
+                        "-maxrate",
+                        &((b * 1.45) as u64).to_string(),
+                        "-bufsize",
+                        &((b * 0.74).max(100_000.) as u64).to_string(),
+                    ]);
+                    return;
                 }
             }
             "qsv" => {
@@ -194,7 +229,7 @@ impl Hardware {
                 "format=yuv420p"
             },
         ]);
-        self.args(&mut c, codec, 1e6);
+        self.args(&mut c, codec, 1e6, false);
         job.run(
             c.args(["-f", "null", "-"]),
             Some(Duration::from_secs(15)),
@@ -219,6 +254,9 @@ fn cap(c: &mut Command, b: f64, factor: f64) {
         &((b * 2.) as u64).to_string(),
     ]);
 }
+pub fn is_single_pass(codec: &str) -> bool {
+    codec == "av1"
+}
 pub fn cpu(c: &mut Command, codec: &str, b: f64, pass: u8) {
     let rate = (b as u64).to_string();
     match codec {
@@ -236,16 +274,10 @@ pub fn cpu(c: &mut Command, codec: &str, b: f64, pass: u8) {
             return;
         }
         "av1" => {
-            c.args([
-                "-c:v",
-                "libaom-av1",
-                "-cpu-used",
-                "6",
-                "-row-mt",
-                "1",
-                "-tiles",
-                "2x2",
-            ]);
+            // Ship 39 proven: plain SVT-AV1 preset 6 single-pass VBR beats
+            // x264 slow 2-pass 10/10 on VMAF (+3.41) and runs faster.
+            c.args(["-c:v", "libsvtav1", "-preset", "6", "-b:v", &rate]);
+            return;
         }
         "vp9" => {
             c.args([
@@ -266,13 +298,17 @@ pub fn cpu(c: &mut Command, codec: &str, b: f64, pass: u8) {
                 "-c:v",
                 "libx264",
                 "-preset",
-                "faster",
+                "medium",
                 "-profile:v",
                 "high",
                 "-aq-mode",
                 "3",
                 "-aq-strength",
                 "0.9",
+                "-psy-rd",
+                "1.0:0.1",
+                "-deblock",
+                "-1:-1",
             ]);
             cap(c, b, 1.35);
         }

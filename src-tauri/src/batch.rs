@@ -1,5 +1,6 @@
 use crate::{
-    encode::{encode, output_dir},
+    encode::{encode, output_dir, NeedsTools},
+    mp4,
     plan::{plan, Info, Options},
     platform,
     process::Job,
@@ -106,12 +107,13 @@ impl State {
         }
         d.running.is_some()
     }
-    fn toolset(&self) -> Result<Tools> {
-        self.tools
-            .lock()
-            .unwrap()
-            .clone()
-            .context("Set up the video engine first.")
+    // Resolution runs both programs with -version. Keep it off the copy path.
+    fn resolve(&self, w: &WebviewWindow) -> Option<Tools> {
+        let mut tools = self.tools.lock().unwrap();
+        if tools.is_none() {
+            *tools = setup::resolve(w.app_handle().path().resource_dir().ok().as_deref());
+        }
+        tools.clone()
     }
     fn hardware(&self, tools: &Tools, codec: &str, job: &Job) -> Option<Hardware> {
         let mut cache = self.hardware.lock().unwrap();
@@ -124,13 +126,7 @@ impl State {
         }
         found
     }
-    fn start(
-        &self,
-        w: &WebviewWindow,
-        tools: &Tools,
-        s: Selection,
-        job: Arc<Job>,
-    ) -> Result<Value> {
+    fn start(&self, w: &WebviewWindow, s: Selection, job: Arc<Job>) -> Result<Value> {
         let mut done = 0;
         let mut failed = 0;
         {
@@ -175,20 +171,38 @@ impl State {
             );
             let began = Instant::now();
             let p = plan(&info, &s.opts);
-            let hw = if s.opts.gpu && !p.copy {
-                self.hardware(tools, p.codec, &job)
-            } else {
-                None
-            };
             let result = output_dir(&info.file).and_then(|dir| {
-                encode(tools, &info, &s.opts, &dir, &job, hw, |x| {
+                let report = |x: crate::encode::Progress| {
                     let total = self.data.lock().unwrap().running.as_ref().unwrap().total;
                     let _ = w.emit(
                         "batch",
                         json!({"type":"progress","id":id,"index":index,"total":total,
                             "fraction":x.fraction,"speed":x.speed,"attempt":x.attempt,"left":x.left}),
                     );
-                })
+                };
+                let tools = if p.copy {
+                    self.tools.lock().unwrap().clone()
+                } else {
+                    self.resolve(w)
+                };
+                if tools.is_none() {
+                    let result = encode(None, &info, &s.opts, &dir, &job, None, report);
+                    if !p.copy || !result.as_ref().is_err_and(|e| e.is::<NeedsTools>()) {
+                        return result;
+                    }
+                }
+                let tools = tools.or_else(|| self.resolve(w)).context(NeedsTools)?;
+                let source = if p.copy {
+                    info.clone()
+                } else {
+                    tools.probe(&info.file, &job)?
+                };
+                let hw = if s.opts.gpu && !p.copy && p.codec != "gif" {
+                    self.hardware(&tools, p.codec, &job)
+                } else {
+                    None
+                };
+                encode(&tools, &source, &s.opts, &dir, &job, hw, report)
             });
             match result {
                 Ok(out) => {
@@ -205,7 +219,7 @@ impl State {
                     failed += 1;
                     let _ = w.emit(
                         "batch",
-                        json!({"type":"error","id":id,"error":e.to_string()}),
+                        json!({"type":"error","id":id,"error":e.to_string(),"needsSetup":e.is::<NeedsTools>()}),
                     );
                 }
                 _ => {}
@@ -227,12 +241,12 @@ impl State {
         let data = || self.data.lock().unwrap();
         Ok(match req {
             Ready | Setup => {
-                let mut t = self.tools.lock().unwrap();
-                if t.is_none() {
-                    *t = setup::resolve(w.app_handle().path().resource_dir().ok().as_deref());
-                }
-                if t.is_none() && matches!(req, Setup) {
-                    *t = Some(setup::install(&setup::cache()?)?)
+                let native = cfg!(windows) && matches!(req, Ready);
+                let mut ready = native || self.resolve(w).is_some();
+                if !ready && matches!(req, Setup) {
+                    let installed = setup::install(&setup::cache()?)?;
+                    *self.tools.lock().unwrap() = Some(installed);
+                    ready = true;
                 }
                 let mut d = data();
                 d.listening = true;
@@ -245,14 +259,16 @@ impl State {
                 } else {
                     68
                 };
-                json!({"ready":t.is_some(),"mb":mb,"files":std::mem::take(&mut d.opened)})
+                json!({"ready":ready,"mb":mb,"files":std::mem::take(&mut d.opened)})
             }
             Pick => json!(platform::pick(w)),
             Add(paths) => {
-                let tools = self.toolset()?;
                 let mut rows = Vec::new();
                 for file in paths {
-                    match tools.probe(&file, &job) {
+                    job.check()?;
+                    let probe = mp4::probe(&file)
+                        .or_else(|_| self.resolve(w).context(NeedsTools)?.probe(&file, &job));
+                    match probe {
                         Ok(info) => {
                             let mut d = data();
                             d.next += 1;
@@ -262,7 +278,7 @@ impl State {
                         }
                         Err(e) => rows.push(json!({
                             "name":file.file_name().unwrap_or_default().to_string_lossy(),
-                            "error":e.to_string()
+                            "error":e.to_string(), "needsSetup":e.is::<NeedsTools>()
                         })),
                     }
                 }
@@ -277,7 +293,11 @@ impl State {
             }
             Thumbnail(id) => {
                 let i = data().info(id)?.clone();
-                json!(self.toolset()?.thumbnail(&i, &job)?)
+                let tools = self.tools.lock().unwrap().clone();
+                match tools {
+                    Some(t) => json!(t.thumbnail(&i, &job)?),
+                    None => json!("icon.png"),
+                }
             }
             Plan(s) => {
                 let d = data();
@@ -287,8 +307,12 @@ impl State {
                     .map(|&id| Ok(plan(d.info(id)?, &s.opts)))
                     .collect::<Result<Vec<_>>>()?)
             }
-            Hardware(codec) => json!(self.hardware(&self.toolset()?, &codec, &job)),
-            Start(s) => self.start(w, &self.toolset()?, s, job)?,
+            Hardware(codec) => match self.resolve(w) {
+                Some(t) => json!(self.hardware(&t, &codec, &job)),
+                None if cfg!(windows) && codec == "h264" => json!({"kind":"mf"}),
+                None => Value::Null,
+            },
+            Start(s) => self.start(w, s, job)?,
             Enqueue(id) => json!(data().enqueue(id)?),
             Cancel => {
                 if let Some(b) = &data().running {

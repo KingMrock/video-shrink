@@ -14,11 +14,30 @@
   const message = document.getElementById('setupMessage');
   const button = document.getElementById('setupButton');
   const drop = document.getElementById('drop');
+  let downloadMB;
+  const offer = () => {
+    if (button.disabled) return;
+    message.textContent = `This video or setting needs FFmpeg (~${downloadMB} MB, SHA-256 verified). Other videos can still run offline.`;
+    setup.hidden = false;
+  };
   drop.disabled = true;
   window.shrink = {
     ...Object.fromEntries(ops.map((op) => [op, call(op)])),
     pathOf: (file) => typeof file === 'string' ? file : '',
-    onEvent: (fn) => event.listen('batch', ({ payload }) => fn(payload)),
+    async add(paths) {
+      const result = await call('add')(paths);
+      if (result.ok) result.value.forEach((row, i) => {
+        if (row.needsSetup) {
+          if (!waiting.includes(paths[i])) waiting.push(paths[i]);
+          offer();
+        }
+      });
+      return result;
+    },
+    onEvent: (fn) => event.listen('batch', ({ payload }) => {
+      if (payload.needsSetup) offer();
+      fn(payload);
+    }),
     async onOpen(fn) {
       const open = (paths) => ready ? fn(paths) : waiting.push(...paths);
       const veil = (active) => window.dispatchEvent(new CustomEvent('shrink-drag', { detail: active }));
@@ -38,12 +57,15 @@
         const result = await call(op)();
         if (result.ok) {
           const { files, mb } = result.value;
+          downloadMB = mb;
           waiting.push(...files);
           if (result.value.ready) {
             ready = true;
+            button.disabled = false;
             setup.hidden = true;
             drop.disabled = false;
             if (waiting.length) fn(waiting.splice(0));
+            if (op === 'setup') window.dispatchEvent(new CustomEvent('shrink-installed'));
             return;
           }
           message.textContent = `One-time video engine setup (~${mb} MB, SHA-256 verified). Offline after setup.`;

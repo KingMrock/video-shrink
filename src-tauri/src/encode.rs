@@ -1,5 +1,5 @@
 use crate::{
-    plan::{plan, Info, Options, Plan, LADDER},
+    plan::{plan, reclaim_mono, Info, Options, Plan, LADDER},
     process::Job,
     setup::{command, Tools},
     video::{self, Hardware},
@@ -9,10 +9,19 @@ use serde::Serialize;
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
     time::Instant,
 };
 use tempfile::{TempDir, TempPath};
+
+#[derive(Debug)]
+pub struct NeedsTools;
+impl std::fmt::Display for NeedsTools {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("This video or setting needs FFmpeg. Choose Download, then try again.")
+    }
+}
+impl std::error::Error for NeedsTools {}
 
 #[derive(Serialize, Debug)]
 pub struct Output {
@@ -116,7 +125,11 @@ fn maps(c: &mut Command, i: &Info, p: &Plan, kept: bool) {
                 "-b:a",
                 &(p.audio_bps as u64).to_string(),
                 "-ac",
-                if p.audio_bps < 48000. { "1" } else { "2" },
+                if p.mono_audio || p.audio_bps < 48000. {
+                    "1"
+                } else {
+                    "2"
+                },
                 "-ar",
                 "48000",
             ]);
@@ -139,6 +152,79 @@ fn worth_keeping(i: &Info, p: &Plan, work: &Path) -> bool {
     let worst = p.dim.pixels() * p.fps * p.duration * 1.5 / 8.;
     (i.hdr || shrink >= 2.) && fs2::available_space(work).unwrap_or_default() as f64 > 2. * worst
 }
+
+/// Fast (<80ms) stereo side-energy check. Returns true only when the audio is
+/// effectively mono/dual-mono across the entire sampled span (overall side
+/// energy < 0.5% AND no active 256-sample block has > 1.5% side energy).
+fn is_mono_safe(tools: &Tools, i: &Info, p: &Plan) -> bool {
+    let Some(idx) = i.audio_index else {
+        return false;
+    };
+    if p.audio_bps <= 64e3 || p.max_bytes == 0 {
+        return false;
+    }
+    let mut c = command(&tools.ffmpeg);
+    c.args(["-hide_banner", "-nostdin", "-v", "error"]);
+    if p.trimmed {
+        c.args(["-ss", &p.start.to_string()]);
+    }
+    c.args([
+        "-t",
+        &p.duration.min(45.).to_string(),
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+    ])
+    .arg(&i.file)
+    .args([
+        "-map",
+        &format!("0:{idx}"),
+        "-vn",
+        "-ac",
+        "2",
+        "-ar",
+        "8000",
+        "-f",
+        "f32le",
+        "pipe:1",
+    ])
+    .stdin(Stdio::null())
+    .stderr(Stdio::null());
+    let Ok(out) = c.output() else {
+        return false;
+    };
+    if !out.status.success() || out.stdout.len() < 8 * 256 {
+        return false;
+    }
+    let frames = out.stdout.len() / 8;
+    let mut total_energy = 0.0_f64;
+    let mut total_side = 0.0_f64;
+    let mut block_e = 0.0_f64;
+    let mut block_s = 0.0_f64;
+    for (n, chunk) in out.stdout.chunks_exact(8).enumerate() {
+        let l = f32::from_le_bytes(chunk[0..4].try_into().unwrap()) as f64;
+        let r = f32::from_le_bytes(chunk[4..8].try_into().unwrap()) as f64;
+        let e = 0.5 * (l * l + r * r);
+        let s = 0.25 * (l - r) * (l - r);
+        total_energy += e;
+        total_side += s;
+        block_e += e;
+        block_s += s;
+        if (n + 1) % 256 == 0 {
+            // Veto if any active block has noticeable stereo separation.
+            if block_e > 256. * 1e-4 && block_s / block_e > 0.015 {
+                return false;
+            }
+            block_e = 0.0;
+            block_s = 0.0;
+        }
+    }
+    if frames == 0 || total_energy < 1e-10 {
+        return true;
+    }
+    (total_side / total_energy) < 0.005
+}
+
 struct Run<'a> {
     tools: &'a Tools,
     job: &'a Job,
@@ -266,7 +352,17 @@ impl Run<'_> {
         c.arg("-vf")
             .arg(video::filters(self.i, p, cuda, h.kind == "vaapi"))
             .args(CLEAN);
-        h.args(&mut c, p.codec, b * 0.98 * p.duration / (p.duration + 1.));
+        if video::cuda_resident(self.i, cuda) {
+            c.args(video::COLOR_OUT);
+        }
+        // Calibrated VBV start-up allowance (Ship 37/39) avoids throwing away
+        // 14% of budget on short clips while holding 0% cap overshoot.
+        let ask = if p.max_bytes > 0 {
+            b * 0.982 * p.duration / (p.duration + 0.38)
+        } else {
+            b
+        };
+        h.args(&mut c, p.codec, ask, p.max_bytes > 0);
         finish(&mut c, p, &self.partial);
         let bytes = self.execute(&mut c, p, 0., 1.)?;
         let made = self.tools.probe(&self.partial, self.job)?;
@@ -279,6 +375,15 @@ impl Run<'_> {
     fn cpu(&mut self, p: &Plan, b: f64) -> Result<u64> {
         let i = self.i;
         let vf = video::filters(i, p, false, false);
+        if video::is_single_pass(p.codec) {
+            let mut c = self.base();
+            source(&mut c, i, p);
+            maps(&mut c, i, p, false);
+            c.arg("-vf").arg(vf).args(CLEAN);
+            video::cpu(&mut c, p.codec, b, 1);
+            finish(&mut c, p, &self.partial);
+            return self.execute(&mut c, p, 0., 1.);
+        }
         let mut from = 0.;
         if !self.first_done {
             self.kept = worth_keeping(i, p, self.work);
@@ -308,7 +413,11 @@ impl Run<'_> {
                         "-c:a",
                         "pcm_s16le",
                         "-ac",
-                        "2",
+                        if p.mono_audio || p.audio_bps < 48000. {
+                            "1"
+                        } else {
+                            "2"
+                        },
                         "-ar",
                         "48000",
                     ]);
@@ -347,8 +456,8 @@ impl Run<'_> {
     }
 }
 
-pub fn encode(
-    tools: &Tools,
+pub fn encode<'a>(
+    tools: impl Into<Option<&'a Tools>>,
     i: &Info,
     o: &Options,
     dir: &Path,
@@ -356,15 +465,45 @@ pub fn encode(
     mut hw: Option<Hardware>,
     mut progress: impl FnMut(Progress),
 ) -> Result<Output> {
+    job.check()?;
+    let tools = tools.into();
     let mut p = plan(i, o);
     ensure!(p.error.is_empty(), "{}", p.error);
     let own = workspace(dir)?;
+    let partial = own.path().join(format!("video.{}", p.container));
+    if p.copy && p.container == "mp4" {
+        match crate::mp4::clean(i, &partial, p.max_bytes, job) {
+            Ok(_) => {
+                progress(Progress {
+                    fraction: 1.,
+                    attempt: 1,
+                    speed: None,
+                    left: None,
+                });
+                return publish(&partial, dir, i, p, job);
+            }
+            Err(e) if tools.is_none() => {
+                job.check()?;
+                return Err(e.context(NeedsTools));
+            }
+            Err(_) => job.check()?,
+        }
+    }
+    #[cfg(windows)]
+    if tools.is_none() && !p.copy && p.codec != "gif" {
+        if let Err(e) = crate::mf::transcode(i, o, &mut p, &partial, job, &mut progress) {
+            job.check()?;
+            return Err(e.context(NeedsTools));
+        }
+        return publish(&partial, dir, i, p, job);
+    }
+    let tools = tools.context(NeedsTools)?;
     let mut run = Run {
         tools,
         i,
         job,
         work: own.path(),
-        partial: own.path().join(format!("video.{}", p.container)),
+        partial,
         progress: &mut progress,
         attempt: 1,
         began: Instant::now(),
@@ -420,13 +559,16 @@ pub fn encode(
             p.dim = i.size(next_short);
         }
     }
+    if is_mono_safe(tools, i, &p) {
+        reclaim_mono(i, &mut p);
+    }
     if !o.gpu {
         hw = None
     }
     let mut cuda = hw.is_some_and(|h| h.kind == "nvenc") && video::cuda_fits(i);
     let ask = p.video_bps
         * if matches!(p.codec, "vp9" | "av1") {
-            0.95
+            0.96
         } else {
             1.
         };
@@ -485,10 +627,13 @@ pub fn encode(
                 p.max_bytes as f64 / 1e6
             )
         }
-        let fixed = p.audio_bps * p.duration / 8. + p.overhead;
-        let share = (p.max_bytes as f64 - fixed) / (bytes as f64 - fixed).max(1.);
-        b = (b * (share * 0.98).min(0.97)).max(20e3);
+        b = smaller_rate(&p, bytes, b);
     }
+}
+pub fn smaller_rate(p: &Plan, bytes: u64, b: f64) -> f64 {
+    let fixed = p.audio_bps * p.duration / 8. + p.overhead;
+    let share = (p.max_bytes as f64 - fixed) / (bytes as f64 - fixed).max(1.);
+    (b * (share * 0.98).min(0.97)).max(20e3)
 }
 pub fn output_dir(file: &Path) -> Result<PathBuf> {
     if let Some(parent) = file.parent() {

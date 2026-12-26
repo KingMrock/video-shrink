@@ -214,9 +214,9 @@ fn hardware_order_and_filters() {
     assert_eq!(kinds("linux").last(), Some(&("vaapi", false)));
     assert_eq!(kinds("macos"), vec![("videotoolbox", false)]);
     let f = video::filters(&game(), &plan(&game(), &Options::default()), true, false);
-    assert!(f.contains("scale_cuda") && !f.contains("hwdownload"));
+    assert!(f.contains("scale_cuda") && !f.contains("hwdownload") && !f.contains("setparams"));
     let mut c = Command::new("ffmpeg");
-    video::candidates("windows")[0].args(&mut c, "h264", 1e6);
+    video::candidates("windows")[0].args(&mut c, "h264", 1e6, true);
     let argv = c
         .get_args()
         .map(|s| s.to_string_lossy())
@@ -224,12 +224,18 @@ fn hardware_order_and_filters() {
         .join(" ");
     for pair in [
         "-preset p5",
+        "-tune hq",
         "-multipass fullres",
         "-spatial-aq 1",
+        "-aq-strength 8",
         "-temporal-aq 1",
         "-rc-lookahead 32",
+        "-bf 3",
+        "-b_ref_mode middle",
+        "-maxrate 1450000",
+        "-bufsize 740000",
     ] {
-        assert!(argv.contains(pair))
+        assert!(argv.contains(pair), "missing {pair} in {argv}")
     }
 }
 #[test]
@@ -238,12 +244,26 @@ fn cpu_encoders() {
         ("h264", "libx264"),
         ("h265", "libx265"),
         ("vp9", "libvpx-vp9"),
-        ("av1", "libaom-av1"),
+        ("av1", "libsvtav1"),
     ] {
         let mut c = Command::new("ffmpeg");
         video::cpu(&mut c, codec, 1e6, 2);
         assert!(c.get_args().any(|a| a == encoder));
     }
+    assert!(video::is_single_pass("av1"));
+    assert!(!video::is_single_pass("h264"));
+}
+#[test]
+fn mono_reclaim_transfers_saved_bits_to_video() {
+    let i = game();
+    let mut p = plan(&i, &Options::default());
+    let before_v = p.video_bps;
+    let before_a = p.audio_bps;
+    assert_eq!(before_a, 128_000.);
+    crate::plan::reclaim_mono(&i, &mut p);
+    assert!(p.mono_audio);
+    assert_eq!(p.audio_bps, 64_000.);
+    assert_eq!(p.video_bps, before_v + 64_000.);
 }
 fn fixture() -> Result<(tempfile::TempDir, setup::Tools, Info)> {
     let t = setup::resolve(None).expect("Provide ffmpeg and ffprobe on PATH or in bin/");

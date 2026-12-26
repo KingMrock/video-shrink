@@ -28,7 +28,11 @@ pub struct Tools {
     pub ffmpeg: PathBuf,
     pub ffprobe: PathBuf,
 }
+#[cfg(test)]
+pub static COMMANDS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 pub fn command(exe: &Path) -> Command {
+    #[cfg(test)]
+    COMMANDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut c = Command::new(exe);
     #[cfg(windows)]
     {
