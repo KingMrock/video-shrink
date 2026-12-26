@@ -21,7 +21,7 @@
     get.href = './mobile/';
     get.textContent = 'Shrink on your phone';
     document.querySelector('.actions .secondary')?.remove();
-    document.querySelector('#about').textContent = 'Works right in your phone’s browser — your video never leaves your device (100% local, zero uploads). Desktop builds are below.';
+    document.querySelector('#about').textContent = 'Works right in your phone’s browser: your video never leaves your device (100% local, zero uploads). Desktop builds are below.';
     return;
   }
   const link = document.querySelector(`#others a[data-os="${os}"]`);

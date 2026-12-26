@@ -1,45 +1,77 @@
-# Reproducing the Video Shrink v2.0 Benchmarks
+# ByteCapBench
 
-Every number on the [Video Shrink v2.0 landing page](https://kingmrock.github.io/video-shrink/#benchmarks) comes from **100% public, real, audio-ON footage** scored at full native source resolution with `libvmaf v0.6.1` and `SSIM All`.
+**ByteCapBench** is an open, reproducible hard-byte-cap video compression benchmark across four containers (**MP4, MKV, MOV, WebM**) targeting a strict **10,000,000-byte (10 MB)** limit with original audio preserved.
 
-- **Full measured tables & per-clip breakdowns:** [MASTER_SHOOTOUT_REPORT.md](MASTER_SHOOTOUT_REPORT.md)
-- **Pareto frontier (4 strictly above-cap clips):** [PARETO_FRONTIER_4CLIPS.png](PARETO_FRONTIER_4CLIPS.png)
-- **Pareto frontier (all 5 clips):** [PARETO_FRONTIER_X.png](PARETO_FRONTIER_X.png)
-- **1:1 zoomed crop comparison (Charge 4K):** [charge_4k_dark_crop.png](charge_4k_dark_crop.png)
+Every tool is run under **identical Windows kernel CPU affinity (`0x0F`, 4 logical cores)** via a nested Job Object, with **zero per-tool thread overrides** across all 69 launches and **12,200 full-reference `libvmaf v0.6.1` samples** scored on the native source display grid.
 
-## Public CC-BY Sources & Exact Slices
+- **Full 62-cell fair report (every command, SHA-256, cap check, GPS check, CPU load trace):** [FAIR_BENCHMARK_REPORT.md](FAIR_BENCHMARK_REPORT.md)
+- **Honest Day-0 Windows native (`mf.rs` / `mp4.rs`) audit (separate from CUDA):** [NATIVE_FALLBACK_AUDIT.md](NATIVE_FALLBACK_AUDIT.md)
+- **Pareto frontier chart (4 public MP4s + 4-format honest strip):** [BYTECAPBENCH_PARETO_X.png](BYTECAPBENCH_PARETO_X.png)
+- **1:1 zoomed crop strip (Charge 4K dark action, `t=18.9 s`):** [charge_4k_dark_crop.png](charge_4k_dark_crop.png)
+- **Reproducible runner scripts:** [run_bytecapbench_fair.py](run_bytecapbench_fair.py), [fair_windows.py](fair_windows.py), [fair_report.py](fair_report.py)
 
-See [public_manifest.json](public_manifest.json) for machine-readable URLs, timestamps, and cap bytes.
+## Part A: 4 Public CC-BY MP4s (`10,000,000` B Cap, `0x0F` 4-Core Affinity)
 
-| Clip | Source & Licence | Slice | Resolution & FPS | Input MB | Cap MB | Slice SHA-256 |
-|---|---|---|---|---:|---:|---|
-| `charge_4k_dark` | [Charge — Blender Studio (2022), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/7/7a/Charge_-_Blender_Open_Movie-full_movie.webm) | `-ss 95 -t 45` | `3840×1608 @ 24` | 121.89 | 10.0 | `84618c207dd63339...` |
-| `bbb_1080p60` | [Big Buck Bunny — Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_60fps_normal.mp4.zip) | `-ss 240 -t 60` | `1920×1080 @ 60` | 31.36 | 10.0 | `dae112fb57d159be...` |
-| `tos_liveaction_1080p` | [Tears of Steel — Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip) | Full `39.9 s` | `1920×800 @ 24` | 275.77 | 10.0 | `ef613d849af045b4...` |
-| `wingit_1080p` | [WING IT! — Blender Studio (2023), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/3/38/WING_IT%21_-_Blender_Open_Movie-full_movie.webm) | `-ss 60 -t 45` | `1920×1080 @ 24` | 36.99 | 10.0 | `73b19f4d445991d8...` |
-| `code_ui_1080p60` | Deterministic Rust IDE/terminal render (`make_code_ui_clip.py`, MIT) + Tears of Steel CC-BY audio | `30 s` | `1920×1080 @ 60` | 4.49 | 5.0 | `765d3f0641942f35...` |
+All four sources exceed 10 MB (`Charge` 4K `121.9 MB`, `Big Buck Bunny` 1080p60 `31.4 MB`, `Tears of Steel` 1080p `275.8 MB`, `WING IT!` 1080p `37.0 MB`). Both total/median wall time and mean/median VMAF (Netflix's 0 to 100 sharpness score) are reported side by side.
 
-The 4 strictly above-cap clips (`charge_4k_dark`, `bbb_1080p60`, `tos_liveaction_1080p`, `wingit_1080p`) are reported separately from the 5th clip (`code_ui_1080p60`, already under its 5 MB cap) so lossless stream-copy never inflates compression averages.
+| Method | Fits Cap | Total Time | Median Clip | Mean VMAF | Median VMAF | Mean p10 | GPS Tags |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **Video Shrink v1.1 (GPU H.264 default)** | **4/4** | **45.6 s** | **11.7 s** | **91.39** | **93.10** | **85.79** | Removed |
+| **Video Shrink v1.1 (GPU H.265)** | **4/4** | **52.4 s** | **9.2 s** | **91.49** | **92.30** | **86.40** | Removed |
+| **Video Shrink v1.1 (CPU H.264)** | **4/4** | 208.6 s | 50.0 s | 91.38 | 92.08 | 87.13 | Removed |
+| **Video Shrink v1.1 (CPU AV1)** | **4/4** | 334.9 s | 73.6 s | **94.66** | **94.94** | **89.73** | Removed |
+| Video Shrink v1.0.1 (GPU adapter) | 4/4 | 50.7 s | 7.6 s | 87.66 | 89.33 | 80.55 | Removed |
+| CompressO 4.3.0 (GPU, official binary) | 4/4 | 102.9 s | 24.8 s | 91.39 | 91.86 | 84.60 | Removed |
+| HandBrake 1.12.0 (Social 10 MB) | 4/4 | 153.3 s | 31.3 s | 88.38 | 89.31 | 81.24 | Removed |
+| Stock FFmpeg (2-pass x264) | 4/4 | 258.6 s | 68.6 s | 86.69 | 90.79 | 81.01 | Kept |
+| CompressO 4.3.0 (CPU, official binary) | 4/4 | 338.1 s | 75.3 s | 85.64 | 87.97 | 77.09 | Removed |
+| HandBrake 1.12.0 (Manual 2-pass) | 4/4 | 374.0 s | 89.1 s | 85.75 | 89.21 | 80.01 | Kept |
+| Stock FFmpeg NVENC (1-pass) | **3/4 (FAIL)** | 22.6 s | 5.3 s | 88.73 | 89.61 | 80.39 | Kept |
 
-## How to Re-Run Locally
+- **Stock FFmpeg NVENC caveat:** Finished fastest (`22.6 s`), but **missed the 10 MB cap on `WING IT!` (`11,130,248` B, +1.13 MB over)**, dropped `-11.57` VMAF below Video Shrink on `Charge` 4K (`77.38` vs `88.94`), and kept GPS metadata on `4/4` clips.
+- **CPU AV1 milestone:** Video Shrink `CPU AV1` (`SVT-AV1`) delivered the highest sharpness (`94.66` VMAF, `89.73` p10) in `334.9 s`, finishing faster than both `CompressO CPU` (`338.1 s`, `85.64` VMAF) and `HandBrake Manual` (`374.0 s`, `85.75` VMAF).
 
-### Prerequisites
-- Windows x64 with an NVIDIA GPU (or CPU-only subset), Python 3.11 (`Pillow`), Rust/Cargo, and FFmpeg 9.x compiled with `libvmaf` (`v0.6.1`), `ssim`, `libsvtav1`, and NVENC.
-- Official comparison binaries placed on `PATH` or passed to `v2_master_shootout.py`:
-  - `VideoShrink.exe` (built from this repo: `cargo build --release --locked --manifest-path src-tauri/Cargo.toml`)
-  - Official [HandBrakeCLI 1.12.0](https://github.com/HandBrake/HandBrake/releases/tag/1.12.0)
-  - Official [CompressO 4.3.0](https://github.com/codeforreal1/compressO/releases/tag/v4.3.0) (`compresso-cli.exe`)
-  - `VidCord v7.9` is GUI-only; its encoder flags are reconstructed verbatim from [cyroz1/vidcord@v7.9](https://github.com/cyroz1/vidcord/tree/v7.9).
+## Part B: Multi-Format Suite (`MKV · MOV · WebM`, Honest Breakdown)
 
-### Steps
-1. Download the four Blender CC-BY sources listed in [public_manifest.json](public_manifest.json) into `benchmarks/sources/` (and unzip the `.zip` archives).
-2. Generate the deterministic 5th clip:
+| Input | VS v1.1 GPU H.264 | VS v1.1 GPU H.265 | CompressO 4.3 GPU | HandBrake Social | Stock FFmpeg NVENC |
+|---|---|---|---|---|---|
+| `charge_4k_dark.mkv` (`121.9 MB`, 4K) | **5.4 s · 88.94 VMAF** (`8.7×` faster) | 7.4 s · 87.60 VMAF | 46.6 s · 86.95 VMAF | 42.4 s · 80.55 VMAF | 7.7 s · 77.38 VMAF (GPS kept) |
+| `bbb_1080p60.mov` (`81.6 MB`, HEVC MOV) | 12.3 s · 87.91 VMAF (`1.8×` faster) | 10.3 s · 89.02 VMAF | **21.8 s · 91.27 VMAF** | 37.0 s · 84.49 VMAF | 5.9 s · 89.09 VMAF (GPS kept) |
+| `code_ui_1080p60.webm` (`31.4 MB`, VP9/Opus) | 5.3 s · 74.83 VMAF (`2.8×` faster) | 7.8 s · 91.96 VMAF | **14.6 s · 97.57 VMAF** | 12.6 s · 0.00* (auto-crop shift) | 4.7 s · 98.02 VMAF (GPS kept) |
+
+### Honest Callout: Our 2 Open `v1.1.1` Quality Targets
+We publish every loss right beside every win. On the two non-MP4 clips above, rivals beat Video Shrink's default H.264 planner on sharpness:
+1. **`code_ui_1080p60.webm` (`74.83` vs CompressO GPU `97.57`):** Our conservative initial 60 fps bitrate ladder downscaled to `720p` (`5.24 MB`, leaving `4.76 MB` unused) on clean low-motion screen text. Fixing resolution retention for screen/UI content is queued for **`v1.1.1`**.
+2. **`bbb_1080p60.mov` (`87.91` vs CompressO GPU `91.27`):** On 40 s high-motion HEVC MOV input, our H.264 default trailed CompressO GPU by `3.36` VMAF (`H.265` narrowed that to `89.02`). Tuned 60 fps high-motion rate allocation is queued for **`v1.1.1`**.
+
+## Public Sources & Exact Inputs
+
+See [public_manifest.json](public_manifest.json) for URLs, licences, and slice commands.
+
+| Clip | Source & Licence | Resolution & FPS | Input Bytes | SHA-256 (prefix) |
+|---|---|---|---:|---|
+| `charge_4k_dark.mp4` | [Charge — Blender Studio (2022), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/7/7a/Charge_-_Blender_Open_Movie-full_movie.webm) | `3840×1608 @ 24` | 121,892,618 | `84618c207dd63339` |
+| `bbb_1080p60.mp4` | [Big Buck Bunny — Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_60fps_normal.mp4.zip) | `1920×1080 @ 60` | 31,356,673 | `dae112fb57d159be` |
+| `tos_liveaction_1080p.mp4` | [Tears of Steel — Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip) | `1920×800 @ 24` | 275,773,999 | `ef613d849af045b4` |
+| `wingit_1080p.mp4` | [WING IT! — Blender Studio (2023), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/3/38/WING_IT%21_-_Blender_Open_Movie-full_movie.webm) | `1920×1080 @ 24` | 36,992,016 | `73b19f4d445991d8` |
+| `charge_4k_dark.mkv` | Lossless MKV remux of `charge_4k_dark.mp4` | `3840×1608 @ 24` | 121,886,771 | `8fea8d98f058ad64` |
+| `bbb_1080p60.mov` | 40 s HEVC MOV transcode of `bbb_1080p60` | `1920×1080 @ 60` | 81,617,368 | `6409931f38d7e0e5` |
+| `code_ui_1080p60.webm` | Deterministic Rust IDE/terminal render ([make_code_ui_clip.py](make_code_ui_clip.py), MIT) + CC-BY audio | `1920×1080 @ 60` | 31,429,265 | `47552794cbbe06df` |
+
+## Reproduce Locally
+
+1. Install Python 3.11 x64, FFmpeg 9.x (with `libvmaf v0.6.1`, `libsvtav1`, NVENC), and the official comparison binaries (`VideoShrink.exe`, `HandBrakeCLI 1.12.0`, `compresso-cli.exe 4.3.0`).
+2. Prepare the seven public clips above (each seeded with the harmless synthetic GPS tag `+48.8577+002.2950/` via stream copy so privacy stripping is measured simultaneously).
+3. Run the kernel-symmetric harness (`0x0F` Windows Job Object affinity, zero per-tool thread flags):
    ```powershell
-   py -3.11 benchmarks/make_code_ui_clip.py --out benchmarks/sources/code_ui_1080p60.mp4 --audio benchmarks/sources/tears-of-steel_teaser.mp4
-   ```
-3. Run the shootout harness against your compiled `VideoShrink.exe`:
-   ```powershell
-   py -3.11 benchmarks/v2_master_shootout.py --manifest benchmarks/public_manifest.json --out benchmarks/work
+   py -3.11 -B benchmarks/run_bytecapbench_fair.py --verify
+   py -3.11 -B benchmarks/run_bytecapbench_fair.py --fresh
    ```
 
-Every input has a synthetic test GPS tag (`+48.8577+002.2950/`) injected via lossless remux before encoding so privacy stripping is audited objectively alongside VMAF, p10-VMAF, SSIM, byte-cap compliance, and wall-clock time.
+## Beat Our Row on ByteCapBench
+
+Think your tool, encoder recipe, or preset can beat our row under the exact same rules? Open a PR against `benchmarks/`:
+1. **Strict byte cap:** Every output must be `<= 10,000,000` bytes (`4/4` MP4s and/or `3/3` multi-format clips). Oversize rows stay visible and are marked `FAIL`.
+2. **Equal OS affinity, zero thread throttling:** Run all compared tools under the same OS CPU mask with default application thread settings and print every exact command line.
+3. **Full-resolution audio-ON scoring:** Keep an audio stream, score at native source resolution with `libvmaf v0.6.1` (`Lanczos`, `yuv420p`), and report both mean and `p10` VMAF plus GPS tag stripping.
+4. **Reproducible binary:** Name the exact public release version and SHA-256 (or exact CLI command for open recipes). We will merge verified improvements and highlight anyone who moves the Pareto frontier.
