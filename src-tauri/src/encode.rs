@@ -355,10 +355,10 @@ impl Run<'_> {
         if video::cuda_resident(self.i, cuda) {
             c.args(video::COLOR_OUT);
         }
-        // Calibrated VBV start-up allowance (Ship 37/39) avoids throwing away
-        // 14% of budget on short clips while holding 0% cap overshoot.
-        let ask = if p.max_bytes > 0 {
-            b * 0.982 * p.duration / (p.duration + 0.38)
+        // Calibrated VBV start-up allowance on Attempt 1 only — do NOT
+        // double-penalize retries already scaled from measured output bytes.
+        let ask = if p.max_bytes > 0 && self.attempt == 1 {
+            b * 0.985 * p.duration / (p.duration + 0.55)
         } else {
             b
         };

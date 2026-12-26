@@ -520,9 +520,19 @@ pub fn transcode(
                     (d.is_finite() && d > 0.).then_some(d)
                 })
                 .unwrap_or_else(|| (size - fixed).max(1.) / rate);
-            let next = (rate + (target - size) / slope)
+            let mut next = (rate + (target - size) / slope)
                 .clamp(rate * 0.15, rate * 1.5)
                 .clamp(20000., u32::MAX as f64 / 2.);
+            if bytes > p.max_bytes {
+                // Force a decisive step down so coarse hardware MFT QP buckets
+                // never stall 0.3% above the hard byte cap across retries.
+                let cap_step = if previous.is_some_and(|(_, prev_s)| prev_s > p.max_bytes as f64) {
+                    0.85
+                } else {
+                    0.92
+                };
+                next = next.min(rate * cap_step).max(20000.);
+            }
             if (next - rate).abs() < 100.
                 || previous.is_some_and(|(_, s)| best.is_some() && (s - size).abs() < size * 0.001)
             {

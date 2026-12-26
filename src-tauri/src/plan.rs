@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-pub const LADDER: [u32; 8] = [2160, 1440, 1080, 720, 540, 480, 360, 240];
+pub const LADDER: [u32; 9] = [2160, 1440, 1080, 900, 720, 540, 480, 360, 240];
 pub const GIF_LADDER: [u32; 8] = [720, 640, 540, 480, 360, 270, 240, 180];
 const FILL: f64 = 0.985;
 const MIN_VIDEO: f64 = 50_000.;
@@ -306,7 +306,7 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
             if o.res == "auto" {
                 for s in std::iter::once(short).chain(LADDER.into_iter().filter(|&s| s < short)) {
                     dim = i.size(s);
-                    if i.comfort(dim, rate, codec) * if s > 1080 { 1. } else { 0.6 } <= room {
+                    if i.comfort(dim, rate, codec) * if s > 1080 { 0.85 } else { 0.44 } <= room {
                         break;
                     }
                 }

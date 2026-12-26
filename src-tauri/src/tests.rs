@@ -33,8 +33,8 @@ fn size_budget() {
     assert_eq!(
         p.dim,
         Dim {
-            width: 1280,
-            height: 720
+            width: 1920,
+            height: 1080
         }
     );
     assert_eq!(p.fps, 60.);
@@ -226,16 +226,24 @@ fn hardware_order_and_filters() {
         "-preset p5",
         "-tune hq",
         "-multipass fullres",
-        "-spatial-aq 1",
-        "-aq-strength 8",
-        "-temporal-aq 1",
         "-rc-lookahead 32",
         "-bf 3",
         "-b_ref_mode middle",
         "-maxrate 1450000",
-        "-bufsize 740000",
+        "-bufsize 1500000",
     ] {
         assert!(argv.contains(pair), "missing {pair} in {argv}")
+    }
+    assert!(!argv.contains("-spatial-aq"));
+    let mut c2 = Command::new("ffmpeg");
+    video::candidates("windows")[0].args(&mut c2, "h265", 1e6, true);
+    let argv2 = c2
+        .get_args()
+        .map(|s| s.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ");
+    for pair in ["-spatial-aq 1", "-aq-strength 8", "-temporal-aq 1", "-bufsize 740000"] {
+        assert!(argv2.contains(pair), "missing {pair} in {argv2}")
     }
 }
 #[test]

@@ -165,29 +165,33 @@ impl Hardware {
                     "vbr",
                     "-multipass",
                     "fullres",
-                    "-spatial-aq",
-                    "1",
-                    "-aq-strength",
-                    "8",
                 ]);
-                if self.extra {
-                    c.args([
-                        "-temporal-aq",
-                        "1",
-                        "-rc-lookahead",
-                        "32",
-                        "-bf",
-                        "3",
-                        "-b_ref_mode",
-                        "middle",
-                    ]);
+                if codec == "h265" {
+                    // Ship 39 paired ablation: spatial/temporal AQ helped HEVC
+                    // (+1.13 VMAF over AVC) while hurting H.264 NVENC (-1.87 VMAF).
+                    c.args(["-spatial-aq", "1", "-aq-strength", "8"]);
+                    if self.extra {
+                        c.args([
+                            "-temporal-aq",
+                            "1",
+                            "-rc-lookahead",
+                            "32",
+                            "-bf",
+                            "3",
+                            "-b_ref_mode",
+                            "middle",
+                        ]);
+                    }
+                } else if self.extra {
+                    c.args(["-rc-lookahead", "32", "-bf", "3", "-b_ref_mode", "middle"]);
                 }
                 if size_mode {
                     c.args([
                         "-maxrate",
                         &((b * 1.45) as u64).to_string(),
                         "-bufsize",
-                        &((b * 0.74).max(100_000.) as u64).to_string(),
+                        &((b * if codec == "h265" { 0.74 } else { 1.5 }).max(100_000.) as u64)
+                            .to_string(),
                     ]);
                     return;
                 }
