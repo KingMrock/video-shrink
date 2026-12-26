@@ -604,21 +604,16 @@ pub fn encode<'a>(
             // A simple clip can leave most of the limit unused after a downscale. The GPU
             // makes one more pass at the size it can afford; the first file stays as backup.
             if let Some((h, mut n)) = hw.zip(sharper(i, o, &p, bytes)) {
-                let backup = own.path().join("backup");
-                fs::rename(&run.partial, &backup)?;
                 run.attempt += 1;
                 run.began = Instant::now();
                 let rate = startup(n.video_bps, &n);
-                let made = run.hardware(&n, h, cuda, rate);
-                job.check()?;
-                if made.is_ok_and(|size| size <= n.max_bytes) {
+                let partial = run.partial.clone();
+                if replace_if_fits(&partial, n.max_bytes, || run.hardware(&n, h, cuda, rate))? {
                     n.gpu = p.gpu;
                     n.cuda = p.cuda;
                     p = n;
-                } else {
-                    let _ = fs::remove_file(&run.partial);
-                    fs::rename(&backup, &run.partial)?;
                 }
+                job.check()?;
             }
             return publish(&run.partial, dir, i, p, job);
         }
@@ -651,6 +646,22 @@ pub fn encode<'a>(
         }
         b = smaller_rate_with_margin(&p, bytes, b, hw.is_some());
     }
+}
+/// Runs `make`, which writes a new `file`. Keeps the result if it fits, otherwise puts the
+/// original file back. Returns whether the new file was kept.
+pub fn replace_if_fits(
+    file: &Path,
+    limit: u64,
+    make: impl FnOnce() -> Result<u64>,
+) -> Result<bool> {
+    let backup = file.with_extension("backup");
+    fs::rename(file, &backup)?;
+    if make().is_ok_and(|bytes| bytes <= limit) {
+        return Ok(true);
+    }
+    let _ = fs::remove_file(file);
+    fs::rename(&backup, file)?;
+    Ok(false)
 }
 pub fn smaller_rate(p: &Plan, bytes: u64, b: f64) -> f64 {
     smaller_rate_with_margin(p, bytes, b, false)

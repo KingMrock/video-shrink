@@ -167,10 +167,13 @@ impl Hardware {
                     "fullres",
                 ]);
                 if codec == "h265" {
-                    // Ship 39 paired ablation: spatial/temporal AQ helped HEVC
-                    // (+1.13 VMAF over AVC) while hurting H.264 NVENC (-1.87 VMAF).
-                    c.args(["-spatial-aq", "1", "-aq-strength", "8"]);
-                    if self.extra {
+                    // Temporal AQ alone beat spatial + temporal on mean VMAF, VMAF NEG and
+                    // PSNR on all 7 public clips (+0.05 to +3.9 VMAF). With both off, Big
+                    // Buck Bunny at 1080p60 lost 5.3. Older chips have no temporal AQ and
+                    // keep spatial.
+                    if !self.extra {
+                        c.args(["-spatial-aq", "1", "-aq-strength", "8"]);
+                    } else {
                         c.args([
                             "-temporal-aq",
                             "1",

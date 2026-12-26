@@ -1,5 +1,5 @@
 use crate::{
-    encode::encode,
+    encode::{encode, replace_if_fits},
     plan::{plan, sharper, Dim, Info, Options},
     probe,
     process::Job,
@@ -250,9 +250,18 @@ fn hardware_order_and_filters() {
         .map(|s| s.to_string_lossy())
         .collect::<Vec<_>>()
         .join(" ");
-    for pair in ["-spatial-aq 1", "-aq-strength 8", "-temporal-aq 1", "-bufsize 740000"] {
+    for pair in ["-temporal-aq 1", "-rc-lookahead 32", "-bufsize 740000"] {
         assert!(argv2.contains(pair), "missing {pair} in {argv2}")
     }
+    assert!(!argv2.contains("-spatial-aq") && !argv2.contains("-aq-strength"));
+    let mut c3 = Command::new("ffmpeg");
+    video::candidates("windows")[1].args(&mut c3, "h265", 1e6, true, 12.0);
+    let argv3 = c3
+        .get_args()
+        .map(|s| s.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(argv3.contains("-spatial-aq 1") && !argv3.contains("-temporal-aq"));
     // High-bitrate extreme 1080p60 clip (2s, 1 MB cap) steps down to 720p60 instead of starving.
     let noisy = Info {
         duration: 2.0,
@@ -348,6 +357,29 @@ fn unused_limit_restores_resolution_and_frame_rate() {
     assert_eq!(p.fps, 30.);
     let n = sharper(&long, &o, &p, 3_000_000).unwrap();
     assert!(n.fps == 60. && n.dim.short() >= p.dim.short());
+}
+#[test]
+fn second_pass_keeps_the_first_file_unless_it_fits() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let f = d.path().join("video.mp4");
+    let write = |n: usize| {
+        fs::write(&f, vec![1u8; n])?;
+        Ok(n as u64)
+    };
+    fs::write(&f, b"first")?;
+    assert!(!replace_if_fits(&f, 10, || write(11))?);
+    assert_eq!(fs::read(&f)?, b"first");
+    // Failure with and without a partly written file.
+    assert!(!replace_if_fits(&f, 10, || {
+        write(3)?;
+        anyhow::bail!("encoder died")
+    })?);
+    assert_eq!(fs::read(&f)?, b"first");
+    assert!(!replace_if_fits(&f, 10, || anyhow::bail!("never started"))?);
+    assert_eq!(fs::read(&f)?, b"first");
+    assert!(replace_if_fits(&f, 10, || write(10))?);
+    assert_eq!(fs::read(&f)?, vec![1u8; 10]);
+    Ok(())
 }
 #[test]
 fn restored_plan_never_shrinks_and_never_exceeds_the_limit() {
