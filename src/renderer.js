@@ -3,7 +3,8 @@
 const $ = (id) => document.getElementById(id);
 const picked = (name) => document.querySelector(`input[name=${name}]:checked`).value;
 const LADDER = [2160, 1440, 1080, 720, 540, 480, 360, 240];
-const CODEC_NAMES = { h264: 'H.264', hevc: 'H.265', h265: 'H.265', av1: 'AV1', vp9: 'VP9', prores: 'ProRes', mpeg4: 'MPEG-4' };
+const GIF_LADDER = [720, 640, 540, 480, 360, 270, 240, 180];
+const CODEC_NAMES = { h264: 'H.264', hevc: 'H.265', h265: 'H.265', av1: 'AV1', vp9: 'VP9', gif: 'GIF', prores: 'ProRes', mpeg4: 'MPEG-4' };
 const LOOKS = { good: 'should look good', ok: 'slightly soft', soft: 'noticeably soft', blocky: 'will look blocky' };
 const items = []; // { id, info, row, state, plan, result }; state: idle, waiting, working, done
 let state = 'idle'; // idle, working, done
@@ -48,21 +49,49 @@ function fill(select, options, keep) {
 }
 
 function options() {
-  const target = picked('target');
+  const mode = picked('mode');
+  const isGif = mode === 'gif';
+  const target = picked(isGif ? 'gifTarget' : 'target');
+  const customVal = Number($(isGif ? 'gifCustom' : 'custom').value);
   const one = items.length === 1;
   return {
-    mode: picked('mode'),
-    targetBytes: (target === 'custom' ? Number($('custom').value) : Number(target)) * 1e6,
+    mode,
+    targetBytes: (target === 'custom' ? customVal : Number(target)) * 1e6,
     quality: picked('quality'),
     res: $('res').value,
     fps: $('fps').value,
-    codec: $('codec').value,
-    container: $('container').value,
-    audio: $('audio').value,
-    gpu: $('gpu').checked,
+    codec: isGif ? 'gif' : $('codec').value,
+    container: isGif ? 'gif' : $('container').value,
+    audio: isGif ? 'none' : $('audio').value,
+    gpu: !isGif && $('gpu').checked,
     start: one ? seconds($('start').value) : null,
     end: one ? seconds($('end').value) : null,
   };
+}
+
+function updateSummary() {
+  const mode = picked('mode');
+  const isGif = mode === 'gif';
+  const parts = [];
+  if (items.length === 1) {
+    const s = $('start').value.trim();
+    const e = $('end').value.trim();
+    if (s || e) parts.push(`Trim ${s || '0:00'}–${e || $('end').placeholder || 'end'}`);
+  }
+  const res = $('res').value;
+  if (res === 'auto') parts.push('Auto');
+  else if (res && res !== 'source') parts.push(`${res}p`);
+  const fps = $('fps').value;
+  if (fps && fps !== 'auto' && fps !== 'source') parts.push(`${fps} fps`);
+  if (isGif) {
+    parts.push('GIF palette');
+  } else {
+    parts.push(CODEC_NAMES[$('codec').value] || $('codec').value);
+    if ($('audio').value === 'none') parts.push('Muted');
+    if (hardware && $('gpu').checked) parts.push('GPU');
+  }
+  if ($('autoCopy').checked) parts.push('Auto-copy');
+  $('optsSummary').textContent = parts.filter(Boolean).join(' · ');
 }
 
 function setState(next) {
@@ -152,22 +181,30 @@ function listChanged() {
 
 // Resolutions and frame rates that make sense for this list.
 function fillAuto() {
-  const bySize = picked('mode') === 'size';
+  const mode = picked('mode');
+  const isGif = mode === 'gif';
+  const hasAutoMode = mode === 'size' || isGif;
   const one = items.length === 1;
   const height = Math.max(...items.map((v) => shortSide(v.info)));
   const rate = Math.max(...items.map((v) => v.info.fps));
+  const resLadder = isGif ? GIF_LADDER : LADDER;
+  const fpsLadder = isGif ? [24, 15, 12, 10, 8] : [60, 30, 24, 15];
   const lists = {
-    res: [['source', one ? `Same (${height}p)` : 'Same as each video'],
-      ...LADDER.filter((x) => x < height).map((x) => [String(x), `${x}p`])],
-    fps: [['source', one ? `Same (${fpsText(rate)})` : 'Same as each video'],
-      ...[60, 30, 24, 15].filter((x) => x < rate - 0.1).map((x) => [String(x), `${x} fps`])],
+    res: isGif
+      ? resLadder.filter((x) => x <= height).map((x) => [String(x), `${x}p`])
+      : [['source', one ? `Same (${height}p)` : 'Same as each video'],
+        ...resLadder.filter((x) => x < height).map((x) => [String(x), `${x}p`])],
+    fps: isGif
+      ? fpsLadder.filter((x) => x <= rate + 0.1).map((x) => [String(x), `${x} fps`])
+      : [['source', one ? `Same (${fpsText(rate)})` : 'Same as each video'],
+        ...fpsLadder.filter((x) => x < rate - 0.1).map((x) => [String(x), `${x} fps`])],
   };
   for (const [id, list] of Object.entries(lists)) {
     const select = $(id);
     const had = [...select.options].some((o) => o.value === 'auto');
     if (had) wasAuto[id] = select.value === 'auto';
-    if (bySize) list.unshift(['auto', 'Auto (best for the size)']);
-    fill(select, list, bySize && !had && wasAuto[id] ? 'auto' : select.value);
+    if (hasAutoMode) list.unshift(['auto', 'Auto (best for the size)']);
+    fill(select, list, hasAutoMode && (!had || wasAuto[id]) ? 'auto' : select.value);
   }
 }
 
@@ -176,21 +213,32 @@ function preview({ info, plan: p }) {
   if (p.copy) return 'Already fits: copied as it is, without GPS and other tags';
   const [from, to] = [shortSide(info), Math.min(p.dim.width, p.dim.height)];
   const rate = (n) => Number(n.toFixed(2));
-  return [from === to ? `${to}p` : `${from}p → ${to}p`,
-    p.fps < info.fps - 0.01 ? `${rate(info.fps)} → ${rate(p.fps)} fps` : fpsText(p.fps), LOOKS[p.look]].join(', ');
+  const dims = from === to ? `${to}p` : `${from}p → ${to}p`;
+  const fps = p.fps < info.fps - 0.01 ? `${rate(info.fps)} → ${rate(p.fps)} fps` : fpsText(p.fps);
+  if (p.codec === 'gif') return `Animated GIF: ${dims}, ${fps}, ${LOOKS[p.look]}`;
+  return [dims, fps, LOOKS[p.look]].join(', ');
 }
 
+let lastMode = 'size';
 async function refresh() {
   if (!items.length || state === 'working') return;
-  const bySize = picked('mode') === 'size';
+  const mode = picked('mode');
+  const bySize = mode === 'size';
+  const isGif = mode === 'gif';
   $('byTarget').hidden = !bySize;
-  $('byQuality').hidden = bySize;
-  const hasAuto = $('res').options[0]?.value === 'auto';
-  if (hasAuto !== bySize) fillAuto();
+  $('byQuality').hidden = mode !== 'quality';
+  $('byGif').hidden = !isGif;
+  $('codecRow').hidden = isGif;
+  $('containerRow').hidden = isGif;
+  $('audioRow').hidden = isGif;
+  if (mode !== lastMode) {
+    lastMode = mode;
+    fillAuto();
+  }
+  updateSummary();
 
   const run = ++planRun;
   const opts = options();
-  shrink.hardware(opts.codec).then((r) => { if (run === planRun) showHardware(r.ok ? r.value : null); });
   const plans = await shrink.plan({ ids: items.map((v) => v.id), opts });
   if (run !== planRun || state !== 'idle') return;
   if (!plans.ok) { showError(plans.error); return; }
@@ -208,17 +256,25 @@ async function refresh() {
     else if (p.error) note(v, p.error, 'bad');
     else note(v, p.warning || (p.copy ? preview(v) : `≈ ${mb(p.estimate)}, ${preview(v)}`), p.warning ? 'bad' : '');
   });
-  const { containers, container } = plans.value[0];
-  fill($('container'), containers.map((c) => [c, c.toUpperCase()]), container);
+  if (!isGif) {
+    const { containers, container } = plans.value[0];
+    fill($('container'), containers.map((c) => [c, c.toUpperCase()]), container);
+  }
 
   const one = items.length === 1 ? items[0] : null;
   const todo = items.filter((v) => !v.plan.error);
   const copies = todo.length > 0 && todo.every((v) => v.plan.copy);
-  const limit = bySize ? limitText(opts.targetBytes) : '';
+  if (isGif || copies || !todo.length) showHardware(null);
+  else shrink.hardware(opts.codec).then((r) => {
+    if (run === planRun) showHardware(r.ok ? r.value : null);
+  });
+  const hasLimit = bySize || isGif;
+  const limit = hasLimit ? limitText(opts.targetBytes) : '';
   const before = sum(items, (v) => v.info.bytes);
   $('before').textContent = mb(before);
   $('go').disabled = badTime || !todo.length;
-  if (copies) $('go').textContent = one ? 'Already fits: copy file' : `Already fit: copy ${todo.length} files`;
+  if (isGif) $('go').textContent = `Make ${one ? 'GIF' : `${todo.length} GIFs`}${limit && opts.targetBytes > 0 ? ` under ${limit}${one ? '' : ' each'}` : ''}`;
+  else if (copies) $('go').textContent = one ? 'Already fits: copy file' : `Already fit: copy ${todo.length} files`;
   else if (one?.plan.fitsAlready) $('go').textContent = 'Shrink anyway';
   else $('go').textContent = `Shrink${one ? '' : ` ${count(todo.length)}`}${limit && opts.targetBytes > 0 ? ` to under ${limit}${one ? '' : ' each'}` : ''}`;
   let text = '';
@@ -227,7 +283,7 @@ async function refresh() {
   else if (one?.plan.error || one?.plan.warning) { text = one.plan.error || one.plan.warning; bad = true; }
   else if (one) text = preview(one);
   else if (!todo.length) text = 'None of these videos can be made that small.';
-  else if (bySize) text = `Each one will be under ${limit}.`;
+  else if (hasLimit) text = `Each ${isGif ? 'GIF' : 'one'} will be under ${limit}.`;
   $('verdict').textContent = text;
   $('verdict').classList.toggle('bad', bad);
   if (badTime || !todo.length) { $('after').textContent = '?'; $('saved').textContent = ''; $('bar').style.width = '0'; return; }
@@ -237,7 +293,10 @@ async function refresh() {
 function showHardware(found) {
   hardware = found;
   $('gpuRow').hidden = !found;
-  if (found) $('gpuText').textContent = `Use the ${found.label} graphics chip (much faster)`;
+  if (found) $('gpuText').textContent = found.kind === 'mf'
+    ? 'Allow Windows to use hardware acceleration'
+    : `Use the ${found.label} graphics chip (much faster)`;
+  updateSummary();
 }
 
 function sizes(before, after, sign = '') {
@@ -265,8 +324,8 @@ async function start() {
   const failed = items.find((v) => v.failed);
   if (made.length) { // also after Cancel: what is ready stays usable
     finish(made);
-    // "Copy file" was the button: do that too.
-    if (made.length === todo.length && made.every((v) => v.result.plan.copy)) $('copy').click();
+    // "Copy file" was the button, or Auto-copy is enabled: copy straight to clipboard.
+    if ($('autoCopy').checked || (made.length === todo.length && made.every((v) => v.result.plan.copy))) $('copy').click();
   } else { setState('idle'); await refresh(); }
   if (!r.ok) showError(r.error);
   else if (failed && !made.length) showError(failed.failed);
@@ -282,10 +341,12 @@ function finish(made) {
   $('verdict').classList.remove('bad');
   const time = took(sum(made, (v) => v.result.seconds));
   const many = made.length > 1;
-  const limit = usedOpts.mode === 'size' ? `Under ${limitText(usedOpts.targetBytes)}${many ? ' each' : ''}, done` : 'Done';
-  $('verdict').textContent = `${limit} in ${time}. Copy ${many ? 'them' : 'it'} and paste in a chat, or drag ${many ? 'them' : 'it'} there from the list.`;
+  const hasLimit = usedOpts.mode === 'size' || usedOpts.mode === 'gif';
+  const limit = hasLimit ? `Under ${limitText(usedOpts.targetBytes)}${many ? ' each' : ''}, done` : 'Done';
+  const paste = $('autoCopy').checked ? 'Copied to clipboard: press Ctrl+V in a chat.' : `Copy ${many ? 'them' : 'it'} and paste in a chat, or drag ${many ? 'them' : 'it'} from the list.`;
+  $('verdict').textContent = `${limit} in ${time}. ${paste}`;
   $('copy').textContent = copyLabel(made.length);
-  if (usedOpts.gpu && hardware && made.some((v) => !v.result.plan.gpu && !v.result.plan.copy)) {
+  if (usedOpts.gpu && hardware && hardware.kind !== 'mf' && made.some((v) => !v.result.plan.gpu && !v.result.plan.copy)) {
     showError('The graphics chip could not be used for every video, so the processor did that work.');
   }
 }
@@ -313,8 +374,11 @@ shrink.onEvent((x) => {
     bar.hidden = true;
     v.row.draggable = true;
     v.row.querySelector('.copyOne').hidden = items.length === 1;
-    note(v, x.plan.copy ? 'Already fitted: copied without GPS and other tags'
-      : `${mb(x.before)} → ${mb(x.bytes)} (${change(x.before, x.bytes)}) in ${took(x.seconds)}`, 'good');
+    const res = `${Math.min(x.plan.dim.width, x.plan.dim.height)}p`;
+    const rate = `${Number(x.plan.fps.toFixed(2))} fps`;
+    const engine = x.plan.codec === 'gif' ? 'GIF' : (x.plan.gpu || (CODEC_NAMES[x.plan.codec] || x.plan.codec));
+    note(v, x.plan.copy ? `Already fitted: clean copy without GPS in ${took(x.seconds)}`
+      : `${mb(x.before)} → ${mb(x.bytes)} (${change(x.before, x.bytes)}) · ${res} · ${rate} · ${engine} · no GPS · ${took(x.seconds)}`, 'good');
     v.row.querySelector('.note').title = x.file;
   } else {
     v.state = 'idle';
@@ -352,10 +416,13 @@ $('reveal').onclick = async () => {
 };
 
 // The choices are remembered for next time.
-const REMEMBER = ['mode', 'target', 'quality'];
+const REMEMBER = ['mode', 'target', 'gifTarget', 'quality'];
 const remember = () => {
-  localStorage.setItem('choices', JSON.stringify({ gpu: $('gpu').checked, custom: $('custom').value,
-    ...Object.fromEntries(REMEMBER.map((n) => [n, picked(n)])) }));
+  localStorage.setItem('choices', JSON.stringify({
+    gpu: $('gpu').checked, autoCopy: $('autoCopy').checked,
+    custom: $('custom').value, gifCustom: $('gifCustom').value,
+    ...Object.fromEntries(REMEMBER.map((n) => [n, picked(n)])),
+  }));
 };
 try {
   const old = JSON.parse(localStorage.getItem('choices')) || {};
@@ -364,7 +431,9 @@ try {
     if (el) el.checked = true;
   }
   if (old.gpu === false) $('gpu').checked = false;
+  if (old.autoCopy === true) $('autoCopy').checked = true;
   if (Number(old.custom) > 0) $('custom').value = old.custom;
+  if (Number(old.gifCustom) > 0) $('gifCustom').value = old.gifCustom;
 } catch { /* first start */ }
 
 $('form').addEventListener('input', () => {
@@ -372,6 +441,7 @@ $('form').addEventListener('input', () => {
   refresh();
 });
 $('custom').onfocus = () => { document.querySelector('input[name=target][value=custom]').checked = true; remember(); refresh(); };
+$('gifCustom').onfocus = () => { document.querySelector('input[name=gifTarget][value=custom]').checked = true; remember(); refresh(); };
 
 // Drops. A file dragged out of the list must not load itself back.
 let draggingOut = false;

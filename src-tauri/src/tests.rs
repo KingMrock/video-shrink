@@ -419,6 +419,48 @@ fn no_private_paths_in_public_files() -> Result<()> {
     Ok(())
 }
 #[test]
+fn gif_plan_and_limits() {
+    let mut o = Options {
+        mode: "gif".into(),
+        target_bytes: Some(8_000_000.),
+        ..Default::default()
+    };
+    let p = plan(&game(), &o);
+    assert_eq!(p.codec, "gif");
+    assert_eq!(p.container, "gif");
+    assert_eq!(p.containers, &["gif"]);
+    assert_eq!(p.audio_bps, 0.);
+    assert!(!p.copy);
+    assert!(p.fps <= 15. && p.fps >= 10.);
+    assert!(p.dim.short() <= 720);
+    o.target_bytes = Some(0.);
+    assert!(!plan(&game(), &o).error.is_empty());
+    let long = Info {
+        duration: 45.,
+        ..game()
+    };
+    o.target_bytes = Some(8_000_000.);
+    assert!(!plan(&long, &o).warning.is_empty());
+}
+#[test]
+fn gif_encode_respects_hard_byte_cap() -> Result<()> {
+    let (d, t, i) = fixture()?;
+    let o = Options {
+        mode: "gif".into(),
+        target_bytes: Some(350_000.),
+        ..Default::default()
+    };
+    let out = encode(&t, &i, &o, d.path(), &Job::default(), None, |_| {})?;
+    assert_eq!(out.plan.codec, "gif");
+    assert_eq!(out.file.extension().and_then(|s| s.to_str()), Some("gif"));
+    assert!(out.bytes > 0 && out.bytes <= 350_000);
+    let raw = fs::read(&out.file)?;
+    assert_eq!(raw.len() as u64, out.bytes);
+    assert!(raw.starts_with(b"GIF89a"));
+    assert!(!raw.windows(13).any(|s| s == b"Private title"));
+    Ok(())
+}
+#[test]
 fn ipc_shapes_match_renderer() {
     for req in [
         json!({"op":"ready"}),

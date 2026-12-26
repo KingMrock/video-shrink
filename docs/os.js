@@ -16,10 +16,16 @@
   if (typeof module !== 'undefined') { module.exports = { detect }; return; }
 
   const os = detect(root.navigator);
-  const link = document.querySelector(`#others a[data-os="${os}"]`);
-  if (os === 'phone') document.querySelector('#about').textContent = 'It runs on a computer: Windows, macOS or Linux.';
-  if (!link) return;
   const get = document.querySelector('#get');
+  if (os === 'phone') {
+    get.href = './mobile/';
+    get.textContent = 'Open Mobile Web App';
+    document.querySelector('.actions .secondary')?.remove();
+    document.querySelector('#about').textContent = 'Works offline right in your phone browser with zero uploads. Desktop builds are below.';
+    return;
+  }
+  const link = document.querySelector(`#others a[data-os="${os}"]`);
+  if (!link) return;
   get.href = link.href;
   [get.textContent, document.querySelector('#about').textContent] = ABOUT[os];
   link.parentElement.remove();

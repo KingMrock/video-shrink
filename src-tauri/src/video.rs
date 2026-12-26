@@ -73,6 +73,27 @@ pub fn filters(i: &Info, p: &Plan, cuda: bool, vaapi: bool) -> String {
     }
     f.join(",")
 }
+pub fn gif_filters(i: &Info, p: &Plan) -> String {
+    let mut f: Vec<String> = Vec::new();
+    if i.interlaced {
+        f.push("yadif=deint=interlaced".into())
+    }
+    f.push(format!("fps={}", p.fps));
+    let (w, h) = (p.dim.width, p.dim.height);
+    let mut scale = format!("scale={w}:{h}:flags=lanczos");
+    if !i.hdr {
+        if !i.matrix.is_empty() {
+            scale.push_str(&format!(":in_color_matrix={}", i.matrix))
+        }
+        scale.push_str(":out_color_matrix=bt709:out_range=tv");
+    }
+    f.push(scale);
+    f.push("setsar=1".into());
+    if i.hdr {
+        f.push(format!("zscale=tin={}:pin=bt2020:min=bt2020nc:rin=tv:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv", i.transfer))
+    }
+    f.join(",")
+}
 #[derive(Clone, Copy, Debug, Serialize, PartialEq)]
 pub struct Hardware {
     pub kind: &'static str,

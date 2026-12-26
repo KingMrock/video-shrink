@@ -197,6 +197,48 @@ impl Run<'_> {
         ensure!(bytes > 0, "Video engine returned an empty file");
         Ok(bytes)
     }
+    fn gif(&mut self, p: &Plan) -> Result<u64> {
+        let vf = video::gif_filters(self.i, p);
+        let mut p1 = self.base();
+        source(&mut p1, self.i, p);
+        p1.args([
+            "-map",
+            &format!("0:{}", self.i.video_index),
+            "-an",
+            "-vf",
+            &format!("{vf},palettegen=stats_mode=diff"),
+            "-map_metadata",
+            "-1",
+            "-update",
+            "1",
+            "palette.png",
+        ]);
+        self.execute(&mut p1, p, 0., 0.45)?;
+        let mut p2 = self.base();
+        source(&mut p2, self.i, p);
+        p2.args([
+            "-i",
+            "palette.png",
+            "-filter_complex",
+            &format!(
+                "[0:{}]{vf}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
+                self.i.video_index
+            ),
+            "-loop",
+            "0",
+            "-an",
+            "-map_metadata",
+            "-1",
+            "-map_metadata:s",
+            "-1",
+            "-map_chapters",
+            "-1",
+            "-sn",
+            "-dn",
+        ])
+        .arg(&self.partial);
+        self.execute(&mut p2, p, 0.45, 1.)
+    }
     fn remux(&mut self, p: &Plan) -> Result<u64> {
         let mut c = self.base();
         source(&mut c, self.i, p);
@@ -342,6 +384,41 @@ pub fn encode(
             },
         );
         ensure!(p.error.is_empty(), "{}", p.error);
+    }
+    if p.codec == "gif" {
+        p.gpu = None;
+        p.cuda = false;
+        let min_short = 120.min(i.dim().short());
+        loop {
+            job.check()?;
+            run.began = Instant::now();
+            let bytes = run.gif(&p)?;
+            if p.max_bytes == 0 || bytes <= p.max_bytes {
+                return publish(&run.partial, dir, i, p, job);
+            }
+            run.attempt += 1;
+            if run.attempt > 5 {
+                bail!(
+                    "Could not fit this GIF under {:.2} MB. Trim the clip or pick a larger limit.",
+                    p.max_bytes as f64 / 1e6
+                );
+            }
+            let ratio = (p.max_bytes as f64 / bytes as f64).sqrt() * 0.92;
+            let current_short = p.dim.short();
+            if o.fps == "auto" && current_short <= 320 && p.fps > 8.1 {
+                p.fps = (p.fps * 0.78).max(8.).floor();
+            }
+            let next_short = ((current_short as f64 * ratio).floor() as u32)
+                .min(current_short.saturating_sub(16))
+                .max(min_short);
+            if next_short == current_short && p.fps <= 8.1 {
+                bail!(
+                    "Could not fit this GIF under {:.2} MB. Trim the clip or pick a larger limit.",
+                    p.max_bytes as f64 / 1e6
+                );
+            }
+            p.dim = i.size(next_short);
+        }
     }
     if !o.gpu {
         hw = None

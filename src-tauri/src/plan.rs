@@ -2,9 +2,11 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 pub const LADDER: [u32; 8] = [2160, 1440, 1080, 720, 540, 480, 360, 240];
+pub const GIF_LADDER: [u32; 8] = [720, 640, 540, 480, 360, 270, 240, 180];
 const FILL: f64 = 0.985;
 const MIN_VIDEO: f64 = 50_000.;
 const HALVE_FPS_BELOW: f64 = 0.065;
+const GIF_BYTES_PER_PIXEL_FRAME: f64 = 0.16;
 
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,11 +160,16 @@ fn eff(codec: &str) -> f64 {
     }
 }
 pub fn plan(i: &Info, o: &Options) -> Plan {
-    let (codec, containers): (&'static str, &'static [&'static str]) = match o.codec.as_str() {
-        "h265" => ("h265", &["mp4", "mov", "mkv"]),
-        "av1" => ("av1", &["mp4", "webm", "mkv"]),
-        "vp9" => ("vp9", &["webm", "mp4", "mkv"]),
-        _ => ("h264", &["mp4", "mov", "mkv"]),
+    let is_gif = o.mode == "gif";
+    let (codec, containers): (&'static str, &'static [&'static str]) = if is_gif {
+        ("gif", &["gif"])
+    } else {
+        match o.codec.as_str() {
+            "h265" => ("h265", &["mp4", "mov", "mkv"]),
+            "av1" => ("av1", &["mp4", "webm", "mkv"]),
+            "vp9" => ("vp9", &["webm", "mp4", "mkv"]),
+            _ => ("h264", &["mp4", "mov", "mkv"]),
+        }
     };
     let container = containers
         .iter()
@@ -171,7 +178,7 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
         .unwrap_or(containers[0]);
     let short = i.dim().short();
     let side = o.res.parse().ok().filter(|v| *v > 0).unwrap_or(short);
-    let has_audio = i.audio_index.is_some() && o.audio != "none";
+    let has_audio = !is_gif && i.audio_index.is_some() && o.audio != "none";
     let audio = |budget: f64| {
         if has_audio {
             (0.09 * budget)
@@ -206,12 +213,62 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
         start,
         duration,
         trimmed: duration < i.duration - 0.01,
-        overhead: overhead(fps),
+        overhead: if is_gif { 0. } else { overhead(fps) },
         dim: i.size(side),
         ..Default::default()
     };
     if duration < 0.1 {
         p.error = "The end of the clip must come after its start.";
+        return p;
+    }
+    if is_gif {
+        p.target_bytes = o.target_bytes.unwrap_or_default() as u64;
+        if p.target_bytes == 0 {
+            p.error = "Enter a target size.";
+            return p;
+        }
+        p.max_bytes = p.target_bytes;
+        let bytes_per_sec = p.max_bytes as f64 / duration;
+        if o.fps == "auto" {
+            let ideal: f64 = if bytes_per_sec >= 600_000. {
+                15.
+            } else if bytes_per_sec >= 250_000. {
+                12.
+            } else {
+                10.
+            };
+            p.fps = ideal.min(i.fps);
+        } else {
+            p.fps = p.fps.min(30.);
+        }
+        let gif_est = |d: Dim, rate: f64| d.pixels() * rate * duration * GIF_BYTES_PER_PIXEL_FRAME;
+        if o.res == "auto" {
+            let mut chosen = i.size(GIF_LADDER[GIF_LADDER.len() - 1].min(short));
+            for s in GIF_LADDER.into_iter().filter(|&s| s <= short) {
+                let cand = i.size(s);
+                if gif_est(cand, p.fps) <= p.max_bytes as f64 * 0.92 {
+                    chosen = cand;
+                    break;
+                }
+            }
+            if short < GIF_LADDER[GIF_LADDER.len() - 1] {
+                chosen = i.dim();
+            }
+            p.dim = chosen;
+        }
+        p.estimate = gif_est(p.dim, p.fps).min(p.max_bytes as f64 * 0.96);
+        p.look = if p.dim.short() >= 480 {
+            "good"
+        } else if p.dim.short() >= 360 {
+            "ok"
+        } else if p.dim.short() >= 240 {
+            "soft"
+        } else {
+            "blocky"
+        };
+        if duration > 30. {
+            p.warning = "Long GIFs need lower resolution. Trim under Options for sharper results.";
+        }
         return p;
     }
     if o.mode == "size" {

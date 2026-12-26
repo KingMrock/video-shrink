@@ -13,6 +13,7 @@
   <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 14v36M54 14v36M17 32h9M26 32l-5-5M26 32l-5 5M47 32h-9M38 32l5-5M38 32l5 5"/></svg>
   <strong>Drop videos here</strong>
   <span id="dropText">or click to choose them</span>
+  <span class="dropMeta">Discord, WhatsApp, Email, or GIF. Offline, no GPS tags.</span>
 </button>
 
 <main id="main" hidden>
@@ -31,6 +32,7 @@
     <div class="tabs" role="radiogroup" aria-label="Shrink by">
       <label><input type="radio" name="mode" value="size" checked><span>Size limit</span></label>
       <label><input type="radio" name="mode" value="quality"><span>Quality</span></label>
+      <label><input type="radio" name="mode" value="gif"><span>GIF</span></label>
     </div>
 
     <div id="byTarget" class="chips" role="radiogroup" aria-label="Size limit">
@@ -50,22 +52,36 @@
       <label><input type="radio" name="quality" value="low"><span>Low</span></label>
     </div>
 
+    <div id="byGif" class="chips" role="radiogroup" aria-label="GIF size limit" hidden>
+      <label><input type="radio" name="gifTarget" value="8" checked><span>Discord GIF<span>8 MB</span></span></label>
+      <label><input type="radio" name="gifTarget" value="4"><span>Small GIF<span>4 MB</span></span></label>
+      <label><input type="radio" name="gifTarget" value="2"><span>Tiny GIF<span>2 MB</span></span></label>
+      <label><input type="radio" name="gifTarget" value="custom"><span>Custom<span><input id="gifCustom" type="number" min="0.5" step="any" value="6" aria-label="Custom GIF size in MB"> MB</span></span></label>
+    </div>
+
     <details id="more">
-      <summary>More options</summary>
+      <summary>
+        <span class="summaryTitle">
+          <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
+          <span>Options</span>
+        </span>
+        <span id="optsSummary" class="summaryMeta">Auto · H.264</span>
+      </summary>
       <div class="grid">
         <label id="startRow">Start at<input id="start" type="text" placeholder="0:00" inputmode="numeric"></label>
         <label id="endRow">End at<input id="end" type="text" inputmode="numeric"></label>
         <label>Resolution<select id="res"></select></label>
         <label>Frame rate<select id="fps"></select></label>
-        <label>Encoding<select id="codec">
+        <label id="codecRow">Encoding<select id="codec">
           <option value="h264">H.264: plays anywhere</option>
           <option value="h265">H.265: sharper, may not preview</option>
           <option value="av1">AV1: sharpest, slow</option>
           <option value="vp9">VP9: web, slow</option>
         </select></label>
-        <label>File type<select id="container"></select></label>
-        <label>Sound<select id="audio"><option value="auto">Keep</option><option value="none">Remove</option></select></label>
+        <label id="containerRow">File type<select id="container"></select></label>
+        <label id="audioRow">Sound<select id="audio"><option value="auto">Keep</option><option value="none">Remove</option></select></label>
         <label class="check" id="gpuRow" hidden><input type="checkbox" id="gpu" checked><span id="gpuText"></span></label>
+        <label class="check span2" id="autoCopyRow"><input type="checkbox" id="autoCopy"><span>Copy finished file to clipboard automatically</span></label>
       </div>
     </details>
   </fieldset>

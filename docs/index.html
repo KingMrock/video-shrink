@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video Shrink: make a video fit in the chat</title>
-<meta name="description" content="Drop a video, pick Discord, WhatsApp or email, paste the smaller file. Free, open source, offline after setup.">
+<meta name="description" content="Drop a video, pick Discord, WhatsApp, email or GIF, paste the smaller file. Native Rust, offline, hard byte limit, verified VMAF benchmarks.">
 <meta property="og:title" content="Video Shrink">
-<meta property="og:description" content="Make a video fit in Discord, WhatsApp or email. Free, open source, offline after setup.">
+<meta property="og:description" content="Drop a video, pick a size limit or GIF, paste in chat. Native Rust, offline, hard byte cap.">
 <meta property="og:image" content="https://kingmrock.github.io/video-shrink/img/launch-card.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png">
@@ -15,17 +15,25 @@
 <body>
 <header>
   <a class="name" href="./"><img src="img/icon.png" alt="" width="32" height="32">Video Shrink</a>
-  <a href="https://github.com/KingMrock/video-shrink">Source on GitHub</a>
+  <nav aria-label="Primary">
+    <a href="#workflow">Why switch</a>
+    <a href="#benchmarks">Benchmarks</a>
+    <a href="#mobile">Mobile</a>
+    <a href="https://github.com/KingMrock/video-shrink">GitHub</a>
+  </nav>
 </header>
 
 <main>
   <section class="top">
     <div>
       <h1>“File too large.” Not anymore.</h1>
-      <p>Drop a video, pick where you want to send it, paste the smaller file in the chat. Free, and it all happens on your computer.</p>
-      <a id="get" class="get" href="https://github.com/KingMrock/video-shrink/releases/latest">Download Video Shrink</a>
+      <p>Drop a video, pick Discord, WhatsApp, email or GIF, then press Ctrl+V in the chat. Native Rust, offline, hard byte limit, no tinkering.</p>
+      <div class="actions">
+        <a id="get" class="get" href="https://github.com/KingMrock/video-shrink/releases/latest">Download Video Shrink</a>
+        <a class="secondary" href="./mobile/">Open on phone (PWA)</a>
+      </div>
       <p id="about">Native Rust Windows installer (.msi) + portable .zip. Also available for Mac and Linux.</p>
-      <p>Built publicly on GitHub Actions with verifiable build provenance. Uses your FFmpeg or offers a one-time, SHA-256 verified download (92 MB on Windows). Then it works offline.</p>
+      <p class="note">Built publicly on GitHub Actions with verifiable build provenance. Uses your FFmpeg or offers a one-time, SHA-256 verified download (92 MB on Windows). Then it runs offline.</p>
       <ul id="others">
         <li><a data-os="windows" href="https://github.com/KingMrock/video-shrink/releases/download/v1.0.1/VideoShrink-1.0.1-win-x64.msi">Windows (.msi)</a></li>
         <li><a href="https://github.com/KingMrock/video-shrink/releases/download/v1.0.1/VideoShrink-1.0.1-win-x64.zip">Windows (portable .zip)</a></li>
@@ -35,35 +43,214 @@
         <li><a href="https://github.com/KingMrock/video-shrink/releases/latest">All files and checksums</a></li>
       </ul>
     </div>
-    <img class="shot" src="img/ui-ready.png" width="564" height="761" alt="Three videos in the window, buttons for Discord, WhatsApp, Messenger, email and other sizes, and one button to shrink them">
+    <img class="shot" src="img/ui-ready.png" width="564" height="761" alt="Video Shrink window showing queued videos, Size limit, Quality and GIF tabs, chat size presets, collapsed Options summary bar, and one Shrink button">
   </section>
 
   <section class="scale" aria-label="Measured example">
-    <h2>A 20-second test clip in 1080p, 60 fps, for a 10 MB limit</h2>
-    <div class="bar">Before: 101.7 MB</div>
-    <div class="bar after"><i style="width: 9.65%"></i>After: 9.8 MB</div>
-    <p>The original benchmark took 4 seconds with an NVIDIA RTX 3080 Ti, and 15 seconds on CPU alone (6 threads).</p>
+    <h2>101.7 MB to 9.8 MB in 3.3 seconds</h2>
+    <div class="bar">Before: 101.7 MB (1080p, 60 fps, 20 s)</div>
+    <div class="bar after"><i style="width: 9.65%"></i>After: 9.8 MB (720p60, NVIDIA RTX 3080 Ti)</div>
+    <p>Fresh Windows Rust run: 9.83 MB in 3.33 s on an RTX 3080 Ti, or 9.80 MB in 14.94 s on CPU alone (6 threads), with GPS and metadata stripped.</p>
+  </section>
+
+  <section id="workflow" class="section">
+    <h2>Built for the 5-second chat workflow</h2>
+    <p class="lead">Most tools make you tune bitrates, save to a folder, then hunt for the file. Video Shrink stays one screen on the outside and handles resolution, frame rate, retries and clipboard paste automatically.</p>
+
+    <div class="table-wrap">
+      <table class="compare">
+        <thead>
+          <tr>
+            <th scope="col">Workflow check</th>
+            <th scope="col" class="ours">Video Shrink</th>
+            <th scope="col">CompressO 4.3</th>
+            <th scope="col">VidCord 7.9</th>
+            <th scope="col">HandBrake 1.12</th>
+            <th scope="col">Web sites</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Installer (Win / Mac)</th>
+            <td class="ours"><strong>1.8 MB / 1.7 MB</strong> (Rust)</td>
+            <td>46–51 MB / 48–60 MB</td>
+            <td>Requires FFmpeg</td>
+            <td>25.5 MB + .NET 10</td>
+            <td>Upload every clip</td>
+          </tr>
+          <tr>
+            <th scope="row">Hard byte-cap check</th>
+            <td class="ours"><strong>Yes</strong>: weighs &amp; retries, never ships over</td>
+            <td>Stops at 85%; can return oversize</td>
+            <td>Retries; never auto-downscales</td>
+            <td>No target-size mode (fixed 30s/1m/2m)</td>
+            <td>Varies / paywalls</td>
+          </tr>
+          <tr>
+            <th scope="row">Paste into chat</th>
+            <td class="ours"><strong>Copy file (or Auto-copy) → Ctrl+V</strong></td>
+            <td>Save to folder</td>
+            <td>Save to folder</td>
+            <td>Save to folder</td>
+            <td>Download + attach</td>
+          </tr>
+          <tr>
+            <th scope="row">Privacy &amp; GPS tags</th>
+            <td class="ours"><strong>Offline, strips GPS &amp; tags</strong></td>
+            <td>Offline</td>
+            <td>Offline (keeps global tags)</td>
+            <td>Offline (passes tags by default)</td>
+            <td>Uploads to server</td>
+          </tr>
+          <tr>
+            <th scope="row">Size-capped GIFs</th>
+            <td class="ours"><strong>Built-in</strong> (2-pass palette + byte cap)</td>
+            <td>No</td>
+            <td>No</td>
+            <td>No</td>
+            <td>Watermarks / caps</td>
+          </tr>
+          <tr>
+            <th scope="row">Phone support</th>
+            <td class="ours"><strong>Offline PWA + 81 KB Android APK</strong></td>
+            <td>Desktop only</td>
+            <td>Desktop (WASM demo)</td>
+            <td>Desktop only</td>
+            <td>Burns mobile data</td>
+          </tr>
+          <tr>
+            <th scope="row">Controls</th>
+            <td class="ours"><strong>Drop → preset → Go</strong> (Options 1 click away)</td>
+            <td>Quality &amp; retry panels</td>
+            <td>Target + advanced knobs</td>
+            <td>Full encoding cockpit</td>
+            <td>Upload &amp; wait</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="footnote">Competitor facts verified against public releases and source trees: CompressO v4.3.0, VidCord v7.9, HandBrake 1.12.0.</p>
+  </section>
+
+  <section id="benchmarks" class="section">
+    <h2>Measured quality and speed</h2>
+    <p class="lead">Fast does not mean blocky. Across offline-verified libvmaf tests on an RTX 3080 Ti, our v2 encoding paths deliver sharper frames per megabyte while staying strictly under the byte ceiling.</p>
+
+    <div class="bench-grid">
+      <article class="bench-card">
+        <h3>10-case controlled matrix (400 KB &amp; 500 KB caps)</h3>
+        <p class="meta">5 real clips × 2 tight byte caps · 360p30 SDR · Higher VMAF is sharper</p>
+        <div class="bars">
+          <div class="brow ours">
+            <div class="blabel"><strong>Video Shrink v2 (SVT-AV1)</strong><span>82.29 VMAF · 4.49 s</span></div>
+            <div class="track"><i style="width: 82.3%"></i></div>
+          </div>
+          <div class="brow">
+            <div class="blabel"><span>x264 slow 2-pass</span><span>78.87 VMAF · 7.48 s</span></div>
+            <div class="track"><i style="width: 78.9%"></i></div>
+          </div>
+          <div class="brow ours">
+            <div class="blabel"><strong>Video Shrink v2 (CUDA HEVC)</strong><span>77.75 VMAF · 1.89 s</span></div>
+            <div class="track"><i style="width: 77.8%"></i></div>
+          </div>
+          <div class="brow">
+            <div class="blabel"><span>CompressO-style NVENC</span><span>76.90 VMAF · 3.76 s</span></div>
+            <div class="track"><i style="width: 76.9%"></i></div>
+          </div>
+          <div class="brow">
+            <div class="blabel"><span>VidCord-style NVENC</span><span>76.28 VMAF · 4.72 s</span></div>
+            <div class="track"><i style="width: 76.3%"></i></div>
+          </div>
+        </div>
+        <p class="takeaway">Plain SVT-AV1 beat x264 slow 2-pass in <strong>10/10 pairs</strong> (+3.41 VMAF, 1.67× faster). CUDA HEVC beat both NVENC wrapper baselines on quality while running <strong>2.0–2.5× faster</strong>.</p>
+      </article>
+
+      <article class="bench-card">
+        <h3>Real 99 s 1080p clip under 10 MB (298 MB → 10 MB)</h3>
+        <p class="meta">Full-clip holdout · Hard 10,000,000-byte cap · RTX 3080 Ti</p>
+        <div class="bars">
+          <div class="brow ours">
+            <div class="blabel"><strong>Video Shrink v2 (adaptive)</strong><span>89.82 VMAF · 46.2 s · 9.67 MB</span></div>
+            <div class="track"><i style="width: 89.8%"></i></div>
+          </div>
+          <div class="brow fail">
+            <div class="blabel"><span>x264 slow 2-pass</span><span>89.06 VMAF · 120.6 s · 10.07 MB (over)</span></div>
+            <div class="track"><i style="width: 89.1%"></i></div>
+          </div>
+          <div class="brow fail">
+            <div class="blabel"><span>HandBrake-style Social</span><span>87.52 VMAF · 58.5 s · 10.05 MB (over)</span></div>
+            <div class="track"><i style="width: 87.5%"></i></div>
+          </div>
+          <div class="brow">
+            <div class="blabel"><span>CompressO-style</span><span>86.34 VMAF · 148.1 s · 9.40 MB</span></div>
+            <div class="track"><i style="width: 86.3%"></i></div>
+          </div>
+          <div class="brow">
+            <div class="blabel"><span>VidCord-style</span><span>82.65 VMAF · 157.4 s · 9.71 MB</span></div>
+            <div class="track"><i style="width: 82.6%"></i></div>
+          </div>
+        </div>
+        <p class="takeaway">Video Shrink hit <strong>8/8 files under cap</strong> (96.7–98.4% fill, 0 GPS leaks) and beat CompressO-style by <strong>+3.48 VMAF in 3.2× less time</strong>. Already-fitting clips clean-copy in <strong>0.08 s</strong> at SSIM 1.000.</p>
+      </article>
+    </div>
+
+    <div class="mini-grid">
+      <div class="mini-stat">
+        <span class="k">vs HandBrakeCLI 1.12.0 (2 min, 10 MB)</span>
+        <strong>93.80 vs 91.70 VMAF</strong>
+        <span>Video Shrink v2 SVT-AV1 finished in 49.1 s (8.06 MB) vs HandBrakeCLI Social in 62.3 s (7.58 MB).</span>
+      </div>
+      <div class="mini-stat">
+        <span class="k">60 s tight Discord squeeze (207 MB → 10 MB)</span>
+        <strong>95.93 VMAF</strong>
+        <span>9.78 MB output vs HandBrake-style 91.71, CompressO-style 85.10, x264 2-pass 77.80, VidCord-style 66.15.</span>
+      </div>
+      <div class="mini-stat">
+        <span class="k">Already under the limit</span>
+        <strong>0.08 s clean copy</strong>
+        <span>Copies compatible H.264 video pixel-identically (SSIM 1.000) while stripping GPS and metadata tags.</span>
+      </div>
+    </div>
+
+    <p class="footnote">Methodology: Windows 11, RTX 3080 Ti, 4 CPU threads per job, FFmpeg 9.x with libvmaf v0.6.1. HandBrakeCLI 1.12.0 ran natively on the 2-minute clip; rows marked “style” are independently written FFmpeg command baselines matching each tool’s documented flags rather than GUI runs. v2 adaptive AV1/HEVC/SALCHE engines are rolling out in the v2.0 release.</p>
   </section>
 
   <section class="more">
-    <img class="shot" src="img/ui-done.png" width="564" height="761" alt="Finished videos in the list, each with its size before and after, and a button to copy the files">
+    <img class="shot" src="img/ui-done.png" width="564" height="761" alt="Finished videos in Video Shrink showing exact before and after sizes, resolution, frame rate, hardware encoder, no GPS note, and a Copy button">
     <dl>
-      <dt>The limit is a limit</dt>
-      <dd>Presets for the usual chats and for email, or any size you type. The finished file is weighed, and made again if it is over.</dd>
-      <dt>Copy, then paste in the chat</dt>
-      <dd>The button copies the video itself. Ctrl+V in Discord or WhatsApp attaches it.</dd>
-      <dt>No upload, no account</dt>
-      <dd>After setup it works with the network unplugged. The new file also loses the GPS position and the other details phones write into videos.</dd>
-      <dt>Uses the graphics chip</dt>
-      <dd>NVIDIA, AMD, Intel and Apple chips are tried in turn. Without one, the processor does the work.</dd>
-      <dt>Ten clips in one go</dt>
-      <dd>Drop them together and they are done one after another. Your originals stay as they are.</dd>
+      <dt>The limit is a real limit</dt>
+      <dd>Presets for Discord, WhatsApp, Messenger, email and GIF, or any custom MB. Every finished file is weighed and retried if it is even one byte over.</dd>
+      <dt>Copy or Auto-copy, then Ctrl+V</dt>
+      <dd>Copy puts the video file itself on your clipboard. Turn on Auto-copy in Options and you can drop a clip, wait a few seconds, and immediately paste in chat.</dd>
+      <dt>Size-capped animated GIFs</dt>
+      <dd>Switch to the GIF tab for Discord 8 MB, 4 MB or 2 MB loops. Two-pass custom palette generation keeps colors clean while enforcing the size limit.</dd>
+      <dt>Power one click away, never in your face</dt>
+      <dd>The Options bar shows your active settings at a glance and opens to start/end trim, resolution, frame rate, H.264 / H.265 / AV1 / VP9, container, audio strip and GPU toggle.</dd>
+      <dt>Offline, private, batch-ready</dt>
+      <dd>Nothing is uploaded. GPS coordinates and phone camera tags are stripped automatically. Drop ten clips together and add more while it works.</dd>
+    </dl>
+  </section>
+
+  <section id="mobile" class="mobile-band">
+    <div>
+      <h2>Works on your phone in Airplane Mode</h2>
+      <p>Need to send a clip straight from your phone without uploading to a sketchy web converter? Open the offline mobile web app on iPhone or Android, or install the tiny native Android build.</p>
+      <div class="actions">
+        <a class="get" href="./mobile/">Open Mobile Web App</a>
+        <a class="secondary" href="https://github.com/KingMrock/video-shrink/releases/latest">Release files</a>
+      </div>
+    </div>
+    <dl class="mobile-facts">
+      <dt>iPhone &amp; Android PWA</dt>
+      <dd>Runs local hardware WebCodecs right inside Safari or Chrome, checks exact MP4 bytes, and works with network off after first load.</dd>
+      <dt>Native Android APK (81 KB)</dt>
+      <dd>Zero FFmpeg bundle and zero INTERNET permission. Uses your phone’s own hardware MediaCodec directly from Android Share.</dd>
     </dl>
   </section>
 
   <section class="first">
     <h2>The first time you open it</h2>
-    <p>If FFmpeg is missing, choose Download to install the GPLv3+ video engine. It’s about 92 MB on Windows, 57 MB on Apple Silicon, 68 MB on Intel Macs and 65 MB on Linux. Windows may also need WebView2. The app is unsigned, so your system may ask before it runs.</p>
+    <p>If FFmpeg is missing, choose Download to install the GPLv3+ video engine. It is about 92 MB on Windows, 57 MB on Apple Silicon, 68 MB on Intel Macs and 65 MB on Linux. Windows may also need WebView2. The app is unsigned, so your system asks once before it runs.</p>
     <dl>
       <dt>Windows</dt>
       <dd>Double-click the .msi installer (or unzip the portable .zip). If SmartScreen asks on first run, click More info, then Run anyway. Every release binary includes GitHub Build Provenance Attestation.</dd>
