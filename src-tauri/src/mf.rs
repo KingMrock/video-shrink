@@ -272,7 +272,8 @@ unsafe fn attempt(
     let reader = MFCreateSourceReaderFromURL(&HSTRING::from(i.file.as_os_str()), &attrs)
         .context("Open source")?;
     reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
-    attrs.SetUINT32(&MF_SINK_WRITER_DISABLE_THROTTLING, 1)?;
+    // Keep SinkWriter throttling enabled so the read loop respects encoder
+    // backpressure instead of queuing unbounded raw NV12 frames in RAM.
     // Let the sink finalize in place. Some Windows builds corrupt chunk
     // offsets with MF_MPEG4SINK_MOOV_BEFORE_MDAT on short clips.
     let url = HSTRING::from(path.as_os_str());
@@ -395,6 +396,16 @@ unsafe fn attempt(
     Ok(confirmed)
 }
 
+pub fn available() -> bool {
+    static AVAILABLE: OnceLock<bool> = OnceLock::new();
+    // SAFETY: pin the system DLLs before the first delay-loaded call.
+    *AVAILABLE.get_or_init(|| unsafe {
+        [w!("mfplat.dll"), w!("mfreadwrite.dll")]
+            .into_iter()
+            .all(|dll| LoadLibraryExW(dll, None, LOAD_LIBRARY_SEARCH_SYSTEM32).is_ok())
+    })
+}
+
 pub fn transcode(
     i: &Info,
     o: &Options,
@@ -432,16 +443,10 @@ pub fn transcode(
         p.audio_bps = rate;
     }
     ensure!(p.video_bps >= 50000., "Insufficient room for Windows AAC");
-    static AVAILABLE: OnceLock<bool> = OnceLock::new();
-    // SAFETY: pin the system DLLs before the first delay-loaded call. All
-    // interfaces and their backing strings stay on this blocking worker.
+    ensure!(available(), "Media Foundation unavailable");
+    // SAFETY: DLLs are pinned by `available()`. All interfaces and their
+    // backing strings stay on this blocking worker.
     unsafe {
-        ensure!(
-            *AVAILABLE.get_or_init(|| [w!("mfplat.dll"), w!("mfreadwrite.dll")]
-                .into_iter()
-                .all(|dll| LoadLibraryExW(dll, None, LOAD_LIBRARY_SEARCH_SYSTEM32).is_ok())),
-            "Media Foundation unavailable"
-        );
         CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
         let _com = Apartment;
         MFStartup(MF_VERSION, MFSTARTUP_FULL)?;

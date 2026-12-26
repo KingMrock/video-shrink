@@ -124,10 +124,32 @@ fn inspect(t: &setup::Tools, input: &Path, output: &Path, copy: bool) -> Result<
     Ok(())
 }
 
+fn windows_mf_usable() -> bool {
+    #[cfg(windows)]
+    {
+        // Always require Media Foundation on local Windows desktops; on headless
+        // Windows Server CI runners where Server-Media-Foundation is absent, skip
+        // only the MF transcode assertions while keeping mp4::clean mandatory.
+        if crate::mf::available() {
+            return true;
+        }
+        if std::env::var_os("CI").is_some() {
+            eprintln!("CI Windows runner lacks Media Foundation DLLs; skipping MF transcode test");
+            return false;
+        }
+        true
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 // The parent alone can prepare fixtures and independently probe/decode the
 // results. The actual engine runs in a fresh test process with an empty PATH.
 #[test]
 fn offline_engine() -> Result<()> {
+    let run_mf = windows_mf_usable();
     if let Some(dir) = std::env::var_os("SHRINK_OFFLINE_CHILD").map(PathBuf::from) {
         assert_eq!(std::env::var_os("PATH").unwrap_or_default(), "");
         for (name, copy, codec) in [
@@ -135,7 +157,7 @@ fn offline_engine() -> Result<()> {
             ("phone.mov", true, "h265"),
             ("large.mp4", false, "h264"),
         ] {
-            if !copy && !cfg!(windows) {
+            if !copy && !run_mf {
                 continue;
             }
             let file = dir.join(name);
@@ -192,7 +214,7 @@ fn offline_engine() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let t = setup::resolve(None).expect("fixture tools");
     let mut files = vec!["clip.mp4", "phone.mov"];
-    if cfg!(windows) {
+    if run_mf {
         files.push("large.mp4");
     }
     for name in &files {
@@ -299,6 +321,9 @@ fn malformed_media_is_never_published() -> Result<()> {
 #[cfg(windows)]
 #[test]
 fn windows_retries_an_oversized_first_attempt() -> Result<()> {
+    if !windows_mf_usable() {
+        return Ok(());
+    }
     let d = tempfile::tempdir()?;
     let t = setup::resolve(None).expect("fixture tools");
     let f = d.path().join("large.mp4");

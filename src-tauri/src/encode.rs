@@ -604,7 +604,9 @@ pub fn encode<'a>(
         }
         run.attempt += 1;
         misses += 1;
-        if hw.is_some() && misses == 2 {
+        // Give GPU up to 3 attempts (fast ~3-10s retries) before falling back
+        // to multi-pass CPU (which can take minutes for libx265 on long 60fps clips).
+        if hw.is_some() && misses == 3 {
             hw = None;
             b = ask;
             misses = 0;
@@ -627,13 +629,19 @@ pub fn encode<'a>(
                 p.max_bytes as f64 / 1e6
             )
         }
-        b = smaller_rate(&p, bytes, b);
+        b = smaller_rate_with_margin(&p, bytes, b, hw.is_some());
     }
 }
 pub fn smaller_rate(p: &Plan, bytes: u64, b: f64) -> f64 {
+    smaller_rate_with_margin(p, bytes, b, false)
+}
+fn smaller_rate_with_margin(p: &Plan, bytes: u64, b: f64, gpu: bool) -> f64 {
     let fixed = p.audio_bps * p.duration / 8. + p.overhead;
     let share = (p.max_bytes as f64 - fixed) / (bytes as f64 - fixed).max(1.);
-    (b * (share * 0.98).min(0.97)).max(20e3)
+    // Single-pass GPU VBR varies by ~2-4% around target bitrate; use a 5% safety
+    // margin on GPU retries so near-cap misses fit decisively on Attempt 2.
+    let (mult, cap) = if gpu { (0.95, 0.94) } else { (0.98, 0.97) };
+    (b * (share * mult).min(cap)).max(20e3)
 }
 pub fn output_dir(file: &Path) -> Result<PathBuf> {
     if let Some(parent) = file.parent() {

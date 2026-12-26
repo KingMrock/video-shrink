@@ -130,6 +130,12 @@ pub fn bench(args: &[OsString]) -> Result<Value> {
     );
     let source = PathBuf::from(&positional[0]);
     let dest = PathBuf::from(&positional[1]);
+    ensure!(
+        source != dest
+            && fs::canonicalize(&source).ok()
+                != fs::canonicalize(&dest).ok().filter(|_| dest.exists()),
+        "Output path must differ from input path"
+    );
     let target: u64 = positional[2]
         .to_string_lossy()
         .parse()
