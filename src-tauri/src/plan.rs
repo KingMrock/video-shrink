@@ -306,7 +306,18 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
             if o.res == "auto" {
                 for s in std::iter::once(short).chain(LADDER.into_iter().filter(|&s| s < short)) {
                     dim = i.size(s);
-                    if i.comfort(dim, rate, codec) * if s > 1080 { 0.85 } else { 0.44 } <= room {
+                    let floor = if s > 1080 {
+                        0.85
+                    } else if s > 720 && rate >= 48. {
+                        if i.source_scale(dim, rate, codec) > 60e6 {
+                            0.75
+                        } else {
+                            0.55
+                        }
+                    } else {
+                        0.44
+                    };
+                    if i.comfort(dim, rate, codec) * floor <= room {
                         break;
                     }
                 }

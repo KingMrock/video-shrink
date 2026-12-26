@@ -146,7 +146,7 @@ impl Hardware {
         }
         Ok(())
     }
-    pub fn args(self, c: &mut Command, codec: &str, b: f64, size_mode: bool) {
+    pub fn args(self, c: &mut Command, codec: &str, b: f64, size_mode: bool, duration: f64) {
         let family = if codec == "h265" { "hevc" } else { "h264" };
         c.args([
             "-c:v",
@@ -186,12 +186,22 @@ impl Hardware {
                     c.args(["-rc-lookahead", "32", "-bf", "3", "-b_ref_mode", "middle"]);
                 }
                 if size_mode {
+                    // On normal clips (>= 5s), preserve generous VBV headroom (1.45x / 1.50x
+                    // for H.264, 0.74x for HEVC). On very short clips (< 5s), clamp VBV to
+                    // a fraction of clip duration so a single VBR burst cannot overshoot the cap.
+                    let short = duration > 0. && duration < 5.0;
+                    let max_mult = if short { 1.20 } else { 1.45 };
+                    let base_buf: f64 = if codec == "h265" { 0.74 } else { 1.5 };
+                    let buf_mult = if short {
+                        base_buf.min((duration * 0.25).max(0.35))
+                    } else {
+                        base_buf
+                    };
                     c.args([
                         "-maxrate",
-                        &((b * 1.45) as u64).to_string(),
+                        &((b * max_mult) as u64).to_string(),
                         "-bufsize",
-                        &((b * if codec == "h265" { 0.74 } else { 1.5 }).max(100_000.) as u64)
-                            .to_string(),
+                        &((b * buf_mult).max(100_000.) as u64).to_string(),
                     ]);
                     return;
                 }
@@ -233,7 +243,7 @@ impl Hardware {
                 "format=yuv420p"
             },
         ]);
-        self.args(&mut c, codec, 1e6, false);
+        self.args(&mut c, codec, 1e6, false, 0.4);
         job.run(
             c.args(["-f", "null", "-"]),
             Some(Duration::from_secs(15)),

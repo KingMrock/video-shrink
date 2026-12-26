@@ -355,14 +355,7 @@ impl Run<'_> {
         if video::cuda_resident(self.i, cuda) {
             c.args(video::COLOR_OUT);
         }
-        // Calibrated VBV start-up allowance on Attempt 1 only — do NOT
-        // double-penalize retries already scaled from measured output bytes.
-        let ask = if p.max_bytes > 0 && self.attempt == 1 {
-            b * 0.985 * p.duration / (p.duration + 0.55)
-        } else {
-            b
-        };
-        h.args(&mut c, p.codec, ask, p.max_bytes > 0);
+        h.args(&mut c, p.codec, b, p.max_bytes > 0, p.duration);
         finish(&mut c, p, &self.partial);
         let bytes = self.execute(&mut c, p, 0., 1.)?;
         let made = self.tools.probe(&self.partial, self.job)?;
@@ -572,7 +565,14 @@ pub fn encode<'a>(
         } else {
             1.
         };
-    let mut b = ask;
+    // Apply the NVENC VBV startup allowance directly to `b` so that if Attempt 1
+    // overshoots, `smaller_rate()` always scales strictly DOWN from the actual
+    // rate that overshot (never jumping back up on Attempt 2 for short clips).
+    let mut b = if hw.is_some() && p.max_bytes > 0 {
+        ask * 0.985 * p.duration / (p.duration + 0.65)
+    } else {
+        ask
+    };
     let mut misses = 0;
     loop {
         job.check()?;

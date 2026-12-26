@@ -73,10 +73,10 @@
         <label>Resolution<select id="res"></select></label>
         <label>Frame rate<select id="fps"></select></label>
         <label id="codecRow">Encoding<select id="codec">
-          <option value="h264">H.264: plays anywhere</option>
-          <option value="h265">H.265: sharper, may not preview</option>
-          <option value="av1">AV1: sharpest, slow</option>
-          <option value="vp9">VP9: web, slow</option>
+          <option value="h264">H.264: plays anywhere (default)</option>
+          <option value="h265">H.265: sharper, fast GPU (modern apps)</option>
+          <option value="av1">AV1: sharpest quality (SVT-AV1)</option>
+          <option value="vp9">VP9: web</option>
         </select></label>
         <label id="containerRow">File type<select id="container"></select></label>
         <label id="audioRow">Sound<select id="audio"><option value="auto">Keep</option><option value="none">Remove</option></select></label>

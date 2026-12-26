@@ -216,7 +216,7 @@ fn hardware_order_and_filters() {
     let f = video::filters(&game(), &plan(&game(), &Options::default()), true, false);
     assert!(f.contains("scale_cuda") && !f.contains("hwdownload") && !f.contains("setparams"));
     let mut c = Command::new("ffmpeg");
-    video::candidates("windows")[0].args(&mut c, "h264", 1e6, true);
+    video::candidates("windows")[0].args(&mut c, "h264", 1e6, true, 12.0);
     let argv = c
         .get_args()
         .map(|s| s.to_string_lossy())
@@ -235,8 +235,16 @@ fn hardware_order_and_filters() {
         assert!(argv.contains(pair), "missing {pair} in {argv}")
     }
     assert!(!argv.contains("-spatial-aq"));
+    let mut c_short = Command::new("ffmpeg");
+    video::candidates("windows")[0].args(&mut c_short, "h264", 1e6, true, 2.0);
+    let argv_short = c_short
+        .get_args()
+        .map(|s| s.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(argv_short.contains("-maxrate 1200000") && argv_short.contains("-bufsize 500000"));
     let mut c2 = Command::new("ffmpeg");
-    video::candidates("windows")[0].args(&mut c2, "h265", 1e6, true);
+    video::candidates("windows")[0].args(&mut c2, "h265", 1e6, true, 12.0);
     let argv2 = c2
         .get_args()
         .map(|s| s.to_string_lossy())
@@ -245,6 +253,28 @@ fn hardware_order_and_filters() {
     for pair in ["-spatial-aq 1", "-aq-strength 8", "-temporal-aq 1", "-bufsize 740000"] {
         assert!(argv2.contains(pair), "missing {pair} in {argv2}")
     }
+    // High-bitrate extreme 1080p60 clip (2s, 1 MB cap) steps down to 720p60 instead of starving.
+    let noisy = Info {
+        duration: 2.0,
+        bytes: 73_988_614,
+        video_bps: 295e6,
+        ..game()
+    };
+    let np = plan(
+        &noisy,
+        &Options {
+            target_bytes: Some(1_000_000.),
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        np.dim,
+        Dim {
+            width: 1280,
+            height: 720
+        }
+    );
+    assert_eq!(np.fps, 60.);
 }
 #[test]
 fn cpu_encoders() {
