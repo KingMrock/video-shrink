@@ -385,17 +385,33 @@ def encode_one(method: str, info: dict, out_mp4: Path, tools: dict, threads: int
     }
 
 
+def untagged_fix(ff: str, path: Path) -> str:
+    """Give untagged HD video the BT.709 tag players assume.
+
+    Without it, swscale treats "unknown" as BT.601 and converts only one side of the
+    comparison. Two files with identical pixels then score 97.0 instead of 99.2, which
+    penalizes every tool that tags its output correctly.
+    """
+    ffprobe = str(Path(ff).with_name(Path(ff).name.replace("ffmpeg", "ffprobe")))
+    v, _, _ = probe(ffprobe, path)
+    if v.get("color_space", "unknown") not in ("unknown", "unspecified"):
+        return ""
+    return "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,"
+
+
 def score_output(ff: str, info: dict, out_mp4: Path, work: Path, threads: int) -> dict:
     w, h = info["width"], info["height"]
     sample_fps = 10 if info["duration"] <= 35 else 4
+    tag_out = untagged_fix(ff, out_mp4)
+    tag_src = untagged_fix(ff, Path(info["input_path"]))
     with tempfile.TemporaryDirectory(dir=work) as tmp_str:
         tmp = Path(tmp_str)
         vmaf_json = tmp / "vmaf.json"
         # Upscale distorted to native source resolution on common presentation timeline
         # so any downscaling pays its honest perceptual cost in VMAF & SSIM.
         graph = (
-            f"[0:v]setpts=PTS-STARTPTS,fps={sample_fps}:round=near,scale={w}:{h}:flags=lanczos,format=yuv420p,setsar=1,split=2[d0][d1];"
-            f"[1:v]setpts=PTS-STARTPTS,fps={sample_fps}:round=near,scale={w}:{h}:flags=lanczos,format=yuv420p,setsar=1,split=2[r0][r1];"
+            f"[0:v]{tag_out}setpts=PTS-STARTPTS,fps={sample_fps}:round=near,scale={w}:{h}:flags=lanczos,format=yuv420p,setsar=1,split=2[d0][d1];"
+            f"[1:v]{tag_src}setpts=PTS-STARTPTS,fps={sample_fps}:round=near,scale={w}:{h}:flags=lanczos,format=yuv420p,setsar=1,split=2[r0][r1];"
             f"[d0][r0]libvmaf=n_threads={threads}:log_fmt=json:log_path=vmaf.json:model=version=vmaf_v0.6.1[q0];"
             f"[d1][r1]ssim[q1]"
         )
