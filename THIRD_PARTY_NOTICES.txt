@@ -69,7 +69,7 @@ Rust dependency versions and checksums are recorded in src-tauri/Cargo.lock.
      https://code.videolan.org/videolan/x264/-/archive/0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee/x264-0480cb05fa188d37ae87e8f4fd8f1aea3711f7ee.tar.gz
 
    Licences of the main libraries
-     x264 and x265: GPL-2.0-or-later. libaom: BSD-2-Clause. libvpx and Opus: BSD-3-Clause.
+     x264 and x265: GPL-2.0-or-later. libaom: BSD-2-Clause. SVT-AV1: BSD-3-Clause-Clear (see build scripts above for exact pinned revision). libvpx and Opus: BSD-3-Clause.
      zimg: WTFPL. VMAF: BSD-2-Clause-Patent.
    Run "ffmpeg -version" in the selected engine folder for the full configuration.
 
