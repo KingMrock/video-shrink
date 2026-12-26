@@ -324,8 +324,17 @@ async function start() {
   const failed = items.find((v) => v.failed);
   if (made.length) { // also after Cancel: what is ready stays usable
     finish(made);
-    // "Copy file" was the button, or Auto-copy is enabled: copy straight to clipboard.
-    if ($('autoCopy').checked || (made.length === todo.length && made.every((v) => v.result.plan.copy))) $('copy').click();
+    // "Copy file" was the button, or Auto-copy is enabled: copy straight to clipboard and only confirm on success.
+    if ($('autoCopy').checked || (made.length === todo.length && made.every((v) => v.result.plan.copy))) {
+      const ok = await copy(made, $('copy'), copyLabel(made.length));
+      if (ok && state === 'done') {
+        const time = took(sum(made, (v) => v.result.seconds));
+        const many = made.length > 1;
+        const hasLimit = usedOpts.mode === 'size' || usedOpts.mode === 'gif';
+        const limit = hasLimit ? `Under ${limitText(usedOpts.targetBytes)}${many ? ' each' : ''}, done` : 'Done';
+        $('verdict').textContent = `${limit} in ${time}. Copied to clipboard: press Ctrl+V in a chat.`;
+      }
+    }
   } else { setState('idle'); await refresh(); }
   if (!r.ok) showError(r.error);
   else if (failed && !made.length) showError(failed.failed);
@@ -343,7 +352,7 @@ function finish(made) {
   const many = made.length > 1;
   const hasLimit = usedOpts.mode === 'size' || usedOpts.mode === 'gif';
   const limit = hasLimit ? `Under ${limitText(usedOpts.targetBytes)}${many ? ' each' : ''}, done` : 'Done';
-  const paste = $('autoCopy').checked ? 'Copied to clipboard: press Ctrl+V in a chat.' : `Copy ${many ? 'them' : 'it'} and paste in a chat, or drag ${many ? 'them' : 'it'} from the list.`;
+  const paste = `Copy ${many ? 'them' : 'it'} and paste in a chat, or drag ${many ? 'them' : 'it'} from the list.`;
   $('verdict').textContent = `${limit} in ${time}. ${paste}`;
   $('copy').textContent = copyLabel(made.length);
   if (usedOpts.gpu && hardware && hardware.kind !== 'mf' && made.some((v) => !v.result.plan.gpu && !v.result.plan.copy)) {
@@ -390,10 +399,11 @@ shrink.onEvent((x) => {
 
 async function copy(list, button, label) {
   const r = await shrink.copyFiles(list.map((v) => v.id));
-  if (!r.ok) { showError(r.error); return; }
+  if (!r.ok) { showError(r.error); return false; }
   if (r.value) button.textContent = 'Copied';
   else showError('Only the file path could be copied. Install xclip or wl-clipboard to copy the file itself.');
   setTimeout(() => { button.textContent = label; }, 2500);
+  return Boolean(r.value);
 }
 
 shrink.onOpen(add);

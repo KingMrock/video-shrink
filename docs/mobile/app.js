@@ -2,7 +2,7 @@ import { shrink } from './engine.js';
 
 const $ = selector => document.querySelector(selector);
 const files = [], urls = [];
-let limit = 20, controller, installPrompt;
+let limit = 10, controller, installPrompt;
 const mb = bytes => (bytes / 1e6).toLocaleString('en', { maximumFractionDigits: bytes < 1e6 ? 3 : 2 }) + ' MB';
 
 function message(text = '') {
@@ -21,7 +21,7 @@ function view(state) {
 function refresh() {
   $('#source').classList.toggle('loaded', !!files.length);
   $('#pick-label').textContent = files.length ? 'Add videos' : 'Pick videos';
-  $('#pick-note').textContent = 'MP4 or MOV · Choose one or more';
+  $('#pick-note').textContent = 'Runs on your phone · Videos never leave your device';
   $('#go span').textContent = files.length > 1 ? 'Shrink ' + files.length + ' videos' : 'Shrink';
   $('#queue').replaceChildren(...files.map((file, i) => {
     const row = document.createElement('li');

@@ -36,30 +36,32 @@ All files and `SHA256SUMS.txt` are on the [Latest Release page](https://github.c
 
 - **It stays under the limit.** The bitrate is worked out from the size you pick, the finished file is weighed,
   and it is made again, smaller, if it is over.
-- **Copy file** puts the video itself on the clipboard, so Ctrl+V in Discord or WhatsApp attaches it.
+- **Copy file (or Auto-copy)** puts the video itself on the clipboard, so Ctrl+V in Discord or WhatsApp attaches it.
+- **GIF mode.** Switch to the GIF tab for 8 MB Discord, 4 MB, 2 MB, or custom size-capped animated GIFs using 2-pass custom palettes.
 - **Already small enough?** A compatible H.264 video is copied without encoding if the clean copy fits. It loses its tags and
   nothing else.
-- **Sharp before smooth.** A 60 fps clip becomes 30 fps when the limit is tight. Pick 60 under *More options* to
+- **Sharp before smooth.** A 60 fps clip becomes 30 fps when the limit is tight. Pick 60 under *Options* to
   keep it.
 - **Several at once.** Drop ten clips and they are done one after another. You can add more while it works.
 - **Offline and private.** Nothing is uploaded. The new file has no GPS position and none of the other tags
   phones write. The original is never changed.
+- **Works on your phone too.** Open the [mobile browser tool](https://kingmrock.github.io/video-shrink/mobile/) on iPhone or Android: your video never leaves your device (100% local, zero uploads, even offline).
 - **Uses the graphics chip** when there is one (NVIDIA, AMD, Intel, Apple), and the processor when there is not.
 - HDR phone clips become normal colours, so they do not look grey in a chat.
 
-Under **More options**: trim, resolution, frame rate, H.264, H.265, AV1 or VP9, file type, remove sound.
+Under **Options**: trim, resolution, frame rate, H.264, H.265, SVT-AV1 or VP9, file type, remove sound, GPU toggle, and Auto-copy to clipboard.
 
 ## Size limits
 
 | Button | Size | Why |
 |---|---|---|
-| Discord | 20 MB | [Free limit since August 2026](https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ) |
-| Discord Nitro Basic | 50 MB | Same page |
+| Discord | 10 MB | Standard free file limit |
+| Discord Nitro Basic | 50 MB | Paid Nitro Basic limit |
 | WhatsApp | 64 MB | [WhatsApp's limit for videos](https://faq.whatsapp.com/823886715479103/) |
-| WhatsApp, light | 16 MB | The old limit, quick to send on mobile data |
+| WhatsApp, light | 16 MB | Quick to send on mobile data |
 | Messenger | 25 MB | The long-standing limit; newer reports say more |
 | Email | 18 MB | Mail adds about a third to attachments, so this is what fits in a 25 MB message |
-| Small | 10 MB | For servers and sites with older limits |
+| Medium | 20 MB | For servers and chats with a 20 MB cap |
 
 1 MB counts as 1,000,000 bytes, so a file that fits here also fits a limit counted in MiB.
 
@@ -67,8 +69,7 @@ Under **More options**: trim, resolution, frame rate, H.264, H.265, AV1 or VP9, 
 
 The downloads are not signed with a paid certificate, so your system asks once:
 
-- **Windows:** open the installer, then *More info*, *Run anyway*. It installs for your account only, without
-  administrator rights. To remove it: *Settings, Apps, Installed apps*.
+- **Windows:** open the `.msi` installer (installs system-wide via WiX), then *More info*, *Run anyway*. Prefer no install or no admin rights? Use the portable `.zip` and double-click `VideoShrink.exe`. To remove the MSI: *Settings, Apps, Installed apps*.
 - **macOS:** open it once, close the warning, then *System Settings, Privacy & Security, Open Anyway*.
 - **Linux:** `chmod +x` the AppImage, then open it. Copying files needs `wl-clipboard` or `xclip`.
 

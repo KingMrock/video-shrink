@@ -1,6 +1,6 @@
 // Scope the cache to this installation, including the GitHub Pages repo prefix.
 const prefix = 'video-shrink:' + self.registration.scope + ':';
-const cacheName = prefix + '1';
+const cacheName = prefix + '2';
 const shell = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'mp4.js',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'maskable.png', 'lake.svg'];
 const urls = new Set(shell.map(name => new URL(name, self.registration.scope).href));

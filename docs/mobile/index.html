@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#12181a">
-  <meta name="description" content="Make an MP4 or MOV fit your chat. Shrink videos locally, even offline.">
+  <meta name="theme-color" content="#090d0e">
+  <meta name="description" content="Make an MP4 or MOV fit your chat right in your phone browser. 100% local, zero uploads, even offline.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Video Shrink</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -24,34 +24,34 @@
     <symbol id="film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
   </svg>
   <header>
-    <h1><img src="icon.svg" width="34" height="34" alt="">Video Shrink</h1>
-    <button id="install"><svg aria-hidden="true"><use href="#save"/></svg>Install</button>
+    <h1><img src="icon.svg" width="32" height="32" alt="">Video Shrink</h1>
+    <button id="install"><svg aria-hidden="true"><use href="#save"/></svg>Save app</button>
   </header>
-  <noscript>Turn on JavaScript to shrink videos locally.</noscript>
+  <noscript>Turn on JavaScript to shrink videos locally on your phone.</noscript>
   <main>
     <section id="source" aria-label="Videos">
       <input id="files" type="file" multiple accept="video/*,.mp4,.mov" hidden>
       <button id="picker">
         <span class="scene"></span>
         <span class="pick-title"><svg aria-hidden="true"><use href="#plus"/></svg><span id="pick-label">Pick videos</span></span>
-        <span id="pick-note">MP4 or MOV · Choose one or more</span>
+        <span id="pick-note">Runs on your phone · Videos never leave your device</span>
       </button>
       <ul id="queue"></ul>
     </section>
     <section id="setup" aria-labelledby="limits">
       <div class="row heading"><h2 id="limits">Size limit</h2><span>Per video</span></div>
       <div id="presets" role="group" aria-labelledby="limits">
-        <button data-mb="20" aria-pressed="true">Discord<span>20 MB</span></button>
+        <button data-mb="10" aria-pressed="true">Discord<span>10 MB</span></button>
         <button data-mb="64" aria-pressed="false">WhatsApp<span>64 MB</span></button>
         <button data-mb="16" aria-pressed="false">WA Light<span>16 MB</span></button>
         <button data-mb="25" aria-pressed="false">Messenger<span>25 MB</span></button>
         <button data-mb="18" aria-pressed="false">Email<span>18 MB</span></button>
-        <button data-mb="10" aria-pressed="false">Small<span>10 MB</span></button>
+        <button data-mb="50" aria-pressed="false">Nitro Basic<span>50 MB</span></button>
         <button id="custom" aria-pressed="false" aria-controls="custom-box">Custom size<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 12-12 4 4L9 19l-5 1zM14 6l4 4"/></svg></button>
       </div>
       <label id="custom-box" hidden>Custom size<input id="mb" type="number" inputmode="decimal" min="0.1" max="2000" step="any" value="10">MB</label>
       <details>
-        <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>More options<svg class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <summary><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Options<svg class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
         <label>Mute<input type="checkbox" id="mute"></label>
         <label>Frame rate<select id="fps"><option value="0">Auto</option><option value="30">Up to 30 fps</option><option value="60">Up to 60 fps</option></select></label>
         <label>Max resolution<select id="resolution"><option value="0">Auto</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="360">360p</option></select></label>
@@ -73,14 +73,14 @@
   </main>
   <p id="message" role="alert" hidden></p>
   <footer>
-    <span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Videos stay on this device</span>
-    <span id="offline" hidden>Offline ready</span>
+    <span><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>100% local · Zero uploads · GPS stripped</span>
+    <span id="offline" hidden>Works offline</span>
   </footer>
   <dialog aria-labelledby="install-title">
     <h2 id="install-title">Add to Home Screen</h2>
     <p>On iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen.</p>
     <p>On Android, open Chrome’s menu and choose Install app or Add to Home screen.</p>
-    <p>Open it once while connected. Look for “Offline ready” before going offline.</p>
+    <p>Open it once while connected. Look for “Works offline” before turning on Airplane Mode.</p>
     <form method="dialog"><button class="primary">Got it</button></form>
   </dialog>
   <template id="result">
