@@ -1,0 +1,63 @@
+{
+  "clips": [
+    {
+      "id": "charge_4k_dark",
+      "label": "Charge (4K Dark Cyberpunk Action, 45s -> 10 MB Discord)",
+      "category": "dark_4k_action",
+      "path": "benchmarks/sources/charge.webm",
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/7/7a/Charge_-_Blender_Open_Movie-full_movie.webm",
+      "attribution": "Charge — Blender Studio (2022), CC-BY 4.0",
+      "slice_spec": "-ss 95 -t 45 (3840x1608@24, H.264 CRF 14 + AAC 192k)",
+      "start_s": 95,
+      "duration_s": 45,
+      "reencode_src": true,
+      "cap_bytes": 10000000
+    },
+    {
+      "id": "bbb_1080p60",
+      "label": "Big Buck Bunny Sunflower (1080p60 High-Motion, 60s -> 10 MB Discord)",
+      "category": "high_motion_60fps",
+      "path": "benchmarks/sources/bbb_sunflower_1080p_60fps_normal.mp4",
+      "source_url": "https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_60fps_normal.mp4.zip",
+      "attribution": "Big Buck Bunny — Blender Foundation, CC-BY 3.0",
+      "slice_spec": "-ss 240 -t 60 (1920x1080@60, lossless video copy + AAC 192k)",
+      "start_s": 240,
+      "duration_s": 60,
+      "reencode_audio": true,
+      "cap_bytes": 10000000
+    },
+    {
+      "id": "tos_liveaction_1080p",
+      "label": "Tears of Steel (Live-Action Faces & VFX, 40s, 276 MB -> 10 MB Discord)",
+      "category": "live_action_faces",
+      "path": "benchmarks/sources/tears-of-steel_teaser.mp4",
+      "source_url": "https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip",
+      "attribution": "Tears of Steel — Blender Foundation, CC-BY 3.0",
+      "slice_spec": "full 39.9s clip (1920x800@24, lossless copy)",
+      "cap_bytes": 10000000
+    },
+    {
+      "id": "wingit_1080p",
+      "label": "WING IT! (Stylized 3D Action, 45s -> 10 MB Discord)",
+      "category": "stylized_3d_action",
+      "path": "benchmarks/sources/wingit.webm",
+      "source_url": "https://upload.wikimedia.org/wikipedia/commons/3/38/WING_IT%21_-_Blender_Open_Movie-full_movie.webm",
+      "attribution": "WING IT! — Blender Studio (2023), CC-BY 4.0",
+      "slice_spec": "-ss 60 -t 45 (1920x1080@24, H.264 CRF 14 + AAC 192k)",
+      "start_s": 60,
+      "duration_s": 45,
+      "reencode_src": true,
+      "cap_bytes": 10000000
+    },
+    {
+      "id": "code_ui_1080p60",
+      "label": "Rust IDE & Terminal Screen Recording (1080p60 + Dual-Mono Audio, 30s -> 5 MB Cap)",
+      "category": "dev_code_ui",
+      "path": "benchmarks/sources/code_ui_1080p60.mp4",
+      "source_url": "https://github.com/KingMrock/video-shrink (benchmarks/make_code_ui_clip.py)",
+      "attribution": "KingMrock/video-shrink (MIT) + Tears of Steel CC-BY audio",
+      "slice_spec": "30s 1920x1080@60 deterministic Rust IDE/terminal render",
+      "cap_bytes": 5000000
+    }
+  ]
+}

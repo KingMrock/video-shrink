@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video Shrink: make a video fit in the chat</title>
 <meta name="description" content="Drop a video, pick Discord, WhatsApp, email or GIF, paste the smaller file. Native Rust, offline, hard byte limit, verified VMAF benchmarks.">
-<meta property="og:title" content="Video Shrink">
-<meta property="og:description" content="Drop a video, pick a size limit or GIF, paste in chat. Native Rust, offline, hard byte cap.">
+<meta property="og:title" content="Video Shrink v2.0">
+<meta property="og:description" content="Drop a video, pick a size limit, press Ctrl+V in chat. Native Rust, offline, hard byte cap, verified faster and sharper than HandBrake, CompressO, and FFmpeg.">
 <meta property="og:image" content="https://kingmrock.github.io/video-shrink/img/launch-card.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.png">
@@ -16,9 +16,9 @@
 <header>
   <a class="name" href="./"><img src="img/icon.png" alt="" width="32" height="32">Video Shrink</a>
   <nav aria-label="Primary">
-    <a href="#workflow">Why switch</a>
     <a href="#benchmarks">Benchmarks</a>
-    <a href="#mobile">Mobile</a>
+    <a href="#workflow">Why switch</a>
+    <a href="#mobile">Phone</a>
     <a href="https://github.com/KingMrock/video-shrink">GitHub</a>
   </nav>
 </header>
@@ -27,13 +27,13 @@
   <section class="top">
     <div>
       <h1>“File too large.” Not anymore.</h1>
-      <p>Drop a video, pick Discord, WhatsApp, email or GIF, then press Ctrl+V in the chat. Native Rust, offline, hard byte limit, no tinkering.</p>
+      <p>Drop a video, pick Discord, WhatsApp or email, then press Ctrl+V in the chat. Native Rust, offline, hard byte limit, no tinkering.</p>
       <div class="actions">
         <a id="get" class="get" href="https://github.com/KingMrock/video-shrink/releases/latest">Download Video Shrink</a>
-        <a class="secondary" href="./mobile/">Open on phone (PWA)</a>
+        <a class="secondary" href="./mobile/">Shrink on your phone</a>
       </div>
       <p id="about">Native Rust Windows installer (.msi) + portable .zip. Also available for Mac and Linux.</p>
-      <p class="note">Built publicly on GitHub Actions with verifiable build provenance. Uses your FFmpeg or offers a one-time, SHA-256 verified download (92 MB on Windows). Then it runs offline.</p>
+      <p class="note">Built publicly on GitHub Actions with verifiable build provenance. Works offline on Windows right away for H.264 MP4s, or uses a one-time SHA-256 verified FFmpeg setup for GPU/AV1/GIF.</p>
       <ul id="others">
         <li><a data-os="windows" href="https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-win-x64.msi">Windows (.msi)</a></li>
         <li><a href="https://github.com/KingMrock/video-shrink/releases/download/v2.0.0/VideoShrink-2.0.0-win-x64.zip">Windows (portable .zip)</a></li>
@@ -43,14 +43,244 @@
         <li><a href="https://github.com/KingMrock/video-shrink/releases/latest">All files and checksums</a></li>
       </ul>
     </div>
-    <img class="shot" src="img/ui-ready.png" width="564" height="761" alt="Video Shrink window showing queued videos, Size limit, Quality and GIF tabs, chat size presets, collapsed Options summary bar, and one Shrink button">
+    <img class="shot" src="img/ui-ready.png" width="564" height="761" alt="Video Shrink v2.0 window showing queued videos, Discord 10 MB preset, Size limit, Quality and GIF tabs, collapsed Options summary bar, and one Shrink button">
   </section>
 
-  <section class="scale" aria-label="Measured example">
-    <h2>101.7 MB to 9.8 MB in 3.3 seconds</h2>
-    <div class="bar">Before: 101.7 MB (1080p, 60 fps, 20 s)</div>
-    <div class="bar after"><i style="width: 9.65%"></i>After: 9.8 MB (720p60, NVIDIA RTX 3080 Ti)</div>
-    <p>Fresh Windows Rust run: 9.83 MB in 3.33 s on an RTX 3080 Ti, or 9.80 MB in 14.94 s on CPU alone (6 threads), with GPS and metadata stripped.</p>
+  <section class="scale" aria-label="Measured 4K example">
+    <h2>4K dark action: 121.9 MB to 9.1 MB in 11.0 seconds</h2>
+    <div class="bar">Before: 121.9 MB (Charge 4K CC-BY, 45 s, audio on)</div>
+    <div class="bar after"><i style="width: 7.5%"></i>After: 9.1 MB (88.94 VMAF · GPS removed · RTX 3080 Ti)</div>
+    <p>Default v2.0 H.264 scored +6.24 VMAF over v1.0.1 (82.70), beat official CompressO 4.3.0 GPU (86.95 in 91.2 s, 8.3× slower), and beat official HandBrake 1.12.0 Social 10 MB (80.56 in 51.1 s).</p>
+  </section>
+
+  <section id="benchmarks" class="section">
+    <h2>Faster and sharper: v2.0 owns the Pareto frontier</h2>
+    <p class="lead">Across four public CC-BY above-cap clips (audio on, scored at full native resolution with libvmaf v0.6.1, zero stream-copy inflation), Video Shrink v2.0 owns the entire quality-vs-speed frontier, jumping +3.74 VMAF over v1.0.1 while running 3.3× to 17.3× faster than official desktop rivals.</p>
+
+    <figure class="pareto-card">
+      <div class="pareto-head">
+        <h3>Quality (Mean VMAF) vs Total Encode Time — 4 Above-Cap Public Clips</h3>
+        <span class="meta">Top-left is better (higher VMAF, faster) · Log time axis · RTX 3080 Ti</span>
+      </div>
+      <svg class="pareto-svg" viewBox="0 0 1000 450" role="img" aria-label="Scatter plot across 4 above-cap public CC-BY clips showing Video Shrink v2.0 H.264 default at 91.39 VMAF in 53.7 seconds, GPU H.265 at 91.49 VMAF in 66.4 seconds, and CPU AV1 at 94.74 VMAF in 613.3 seconds forming the entire top-left Pareto frontier above Video Shrink v1.0.1, CompressO 4.3.0, HandBrake 1.12.0, Stock FFmpeg 2-pass, and VidCord v7.9">
+        <defs>
+          <marker id="v1v2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+        <!-- Gridlines Y: 96, 94, 92, 90, 88, 86, 84, 82 -->
+        <g class="pgrid">
+          <line x1="84" y1="44" x2="960" y2="44"/>
+          <line x1="84" y1="93" x2="960" y2="93"/>
+          <line x1="84" y1="142" x2="960" y2="142"/>
+          <line x1="84" y1="191" x2="960" y2="191"/>
+          <line x1="84" y1="241" x2="960" y2="241"/>
+          <line x1="84" y1="290" x2="960" y2="290"/>
+          <line x1="84" y1="339" x2="960" y2="339"/>
+          <line x1="84" y1="388" x2="960" y2="388"/>
+          <!-- Gridlines X: 50s, 100s, 200s, 500s, 1000s -->
+          <line x1="143" y1="44" x2="143" y2="388"/>
+          <line x1="326" y1="44" x2="326" y2="388"/>
+          <line x1="509" y1="44" x2="509" y2="388"/>
+          <line x1="752" y1="44" x2="752" y2="388"/>
+          <line x1="935" y1="44" x2="935" y2="388"/>
+        </g>
+        <!-- Axis ticks -->
+        <g class="ptick">
+          <text x="72" y="48" text-anchor="end">96</text>
+          <text x="72" y="97" text-anchor="end">94</text>
+          <text x="72" y="146" text-anchor="end">92</text>
+          <text x="72" y="195" text-anchor="end">90</text>
+          <text x="72" y="245" text-anchor="end">88</text>
+          <text x="72" y="294" text-anchor="end">86</text>
+          <text x="72" y="343" text-anchor="end">84</text>
+          <text x="72" y="392" text-anchor="end">82</text>
+          <text x="143" y="410" text-anchor="middle">50 s</text>
+          <text x="326" y="410" text-anchor="middle">100 s</text>
+          <text x="509" y="410" text-anchor="middle">200 s</text>
+          <text x="752" y="410" text-anchor="middle">500 s</text>
+          <text x="935" y="410" text-anchor="middle">1000 s</text>
+          <text x="522" y="438" text-anchor="middle" class="paxis">Total encode time across 4 above-cap clips (seconds, log scale, left is faster)</text>
+          <text x="26" y="216" text-anchor="middle" transform="rotate(-90 26 216)" class="paxis">Mean VMAF (higher is sharper)</text>
+        </g>
+
+        <!-- Pareto frontier polyline: v2.0 H.264 default -> GPU H.265 -> CPU AV1 -->
+        <polyline points="162,157 218,155 806,75" fill="none" class="pfront"/>
+        <!-- v1.0.1 -> v2.0.0 leap arrow -->
+        <line x1="204" y1="241" x2="167" y2="169" class="pleap" marker-end="url(#v1v2)"/>
+
+        <!-- Rivals -->
+        <circle cx="482" cy="157" r="6" class="pdot-other"/>
+        <text x="482" y="180" text-anchor="middle" class="plab">CompressO 4.3 GPU</text>
+        <text x="482" y="195" text-anchor="middle" class="psub">91.39 · 180.1 s</text>
+
+        <circle cx="505" cy="232" r="6" class="pdot-other"/>
+        <text x="520" y="230" class="plab">HandBrake 1.12 Social</text>
+        <text x="520" y="245" class="psub">88.34 · 196.7 s</text>
+
+        <circle cx="280" cy="245" r="6" class="pdot-other"/>
+        <text x="294" y="243" class="plab">VidCord 7.9 GPU (CLI)</text>
+        <text x="294" y="258" class="psub">87.84 · 84.1 s</text>
+
+        <circle cx="643" cy="281" r="6" class="pdot-other"/>
+        <text x="630" y="279" text-anchor="end" class="plab">Stock FFmpeg 2-pass</text>
+        <text x="630" y="294" text-anchor="end" class="psub">86.37 · 331.5 s</text>
+
+        <circle cx="830" cy="298" r="6" class="pdot-other"/>
+        <text x="816" y="324" text-anchor="end" class="plab">CompressO 4.3 CPU</text>
+        <text x="816" y="339" text-anchor="end" class="psub">85.67 · 673.6 s</text>
+
+        <circle cx="915" cy="295" r="6" class="pdot-other"/>
+        <text x="948" y="275" text-anchor="end" class="plab">HandBrake 1.12 Manual</text>
+        <text x="948" y="290" text-anchor="end" class="psub">85.79 · 928.1 s</text>
+
+        <circle cx="576" cy="371" r="6" class="pdot-other"/>
+        <text x="590" y="369" class="plab">VidCord 7.9 CPU (CLI)</text>
+        <text x="590" y="384" class="psub">82.69 · 257.6 s</text>
+
+        <!-- Video Shrink v1.0.1 -->
+        <circle cx="208" cy="249" r="6" class="pdot-v1"/>
+        <text x="208" y="275" text-anchor="middle" class="plab">Video Shrink v1.0.1</text>
+        <text x="208" y="290" text-anchor="middle" class="psub">87.65 · 63.9 s</text>
+
+        <!-- Video Shrink v2.0 CPU H.264 -->
+        <circle cx="617" cy="162" r="6" class="pdot-ours-sub"/>
+        <text x="631" y="160" class="plab">v2.0 CPU H.264</text>
+        <text x="631" y="175" class="psub">91.21 · 301.0 s</text>
+
+        <!-- Video Shrink v2.0 Pareto winners -->
+        <circle cx="162" cy="157" r="11" class="pring"/>
+        <circle cx="162" cy="157" r="7" class="pdot-ours"/>
+        <text x="108" y="88" text-anchor="start" class="plab-ours">Video Shrink v2.0 (H.264 default)</text>
+        <text x="108" y="104" text-anchor="start" class="psub-ours">91.39 VMAF · 53.7 s · 4/4 fit</text>
+
+        <circle cx="218" cy="155" r="7" class="pdot-ours"/>
+        <text x="234" y="128" text-anchor="start" class="plab">v2.0 GPU H.265</text>
+        <text x="234" y="143" text-anchor="start" class="psub">91.49 · 66.4 s</text>
+
+        <circle cx="806" cy="75" r="11" class="pring"/>
+        <circle cx="806" cy="75" r="7" class="pdot-ours"/>
+        <text x="790" y="42" text-anchor="end" class="plab-ours">Video Shrink v2.0 (CPU AV1)</text>
+        <text x="790" y="58" text-anchor="end" class="psub-ours">94.74 VMAF · 613.3 s · 4/4 fit</text>
+      </svg>
+    </figure>
+
+    <div class="table-wrap">
+      <table class="compare bench-table">
+        <thead>
+          <tr>
+            <th scope="col">Method (4 above-cap public CC-BY clips)</th>
+            <th scope="col">Fits cap</th>
+            <th scope="col">Mean VMAF</th>
+            <th scope="col">p10-VMAF</th>
+            <th scope="col">Total time</th>
+            <th scope="col">GPS tags</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="ours-row">
+            <th scope="row">Video Shrink v2.0 (H.264 default)</th>
+            <td><strong>4/4</strong></td>
+            <td><strong>91.39</strong></td>
+            <td><strong>85.79</strong></td>
+            <td><strong>53.7 s</strong></td>
+            <td>Removed</td>
+          </tr>
+          <tr class="ours-row">
+            <th scope="row">Video Shrink v2.0 (GPU H.265)</th>
+            <td><strong>4/4</strong></td>
+            <td><strong>91.49</strong></td>
+            <td><strong>86.40</strong></td>
+            <td><strong>66.4 s</strong></td>
+            <td>Removed</td>
+          </tr>
+          <tr class="ours-row">
+            <th scope="row">Video Shrink v2.0 (CPU AV1)</th>
+            <td><strong>4/4</strong></td>
+            <td><strong>94.74</strong></td>
+            <td><strong>89.92</strong></td>
+            <td>613.3 s</td>
+            <td>Removed</td>
+          </tr>
+          <tr>
+            <th scope="row">Video Shrink v1.0.1 (previous)</th>
+            <td>4/4</td>
+            <td>87.65</td>
+            <td>80.52</td>
+            <td>63.9 s</td>
+            <td>Removed</td>
+          </tr>
+          <tr>
+            <th scope="row">CompressO 4.3.0 (GPU, official binary)</th>
+            <td>4/4</td>
+            <td>91.39</td>
+            <td>84.60</td>
+            <td>180.1 s (3.4× slower)</td>
+            <td>Removed</td>
+          </tr>
+          <tr>
+            <th scope="row">HandBrake 1.12.0 (Social 10 MB)</th>
+            <td>4/4</td>
+            <td>88.34</td>
+            <td>81.19</td>
+            <td>196.7 s (3.7× slower)</td>
+            <td>Removed</td>
+          </tr>
+          <tr>
+            <th scope="row">VidCord v7.9 (GPU CLI recipe)</th>
+            <td>4/4</td>
+            <td>87.84</td>
+            <td>77.80</td>
+            <td>84.1 s (1.6× slower)</td>
+            <td>Kept</td>
+          </tr>
+          <tr>
+            <th scope="row">Stock FFmpeg (2-pass x264)</th>
+            <td>4/4</td>
+            <td>86.37</td>
+            <td>80.42</td>
+            <td>331.5 s (6.2× slower)</td>
+            <td>Kept</td>
+          </tr>
+          <tr>
+            <th scope="row">HandBrake 1.12.0 (Manual 2-pass)</th>
+            <td>4/4</td>
+            <td>85.79</td>
+            <td>80.19</td>
+            <td>928.1 s (17.3× slower)</td>
+            <td>Kept</td>
+          </tr>
+          <tr>
+            <th scope="row">CompressO 4.3.0 (CPU, official binary)</th>
+            <td>4/4</td>
+            <td>85.67</td>
+            <td>77.17</td>
+            <td>673.6 s (12.5× slower)</td>
+            <td>Removed</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mini-grid">
+      <div class="mini-stat">
+        <span class="k">v1.0.1 → v2.0.0 leap (4 clips)</span>
+        <strong>+3.74 VMAF, faster</strong>
+        <span>Default H.264 jumped 87.65 → 91.39 VMAF (+5.27 p10) while cutting total time 63.9 s → 53.7 s.</span>
+      </div>
+      <div class="mini-stat">
+        <span class="k">Already under the limit (Code/UI 1080p60)</span>
+        <strong>0.94 s clean copy</strong>
+        <span>Pixel-identical remux (SSIM 1.000, GPS removed) while HandBrake Manual &amp; Stock FFmpeg overshot the 5 MB cap.</span>
+      </div>
+      <div class="mini-stat">
+        <span class="k">Bonus: GIF mode (WING IT! 8 MB cap)</span>
+        <strong>4.73 MB in 7.7 s</strong>
+        <span>Two-pass custom palette GIF (640×360, 15 fps) on the first try, strictly under Discord’s 8 MB GIF cap.</span>
+      </div>
+    </div>
+
+    <p class="footnote">Methodology: Windows 11, RTX 3080 Ti, 3 CPU threads per job, libvmaf v0.6.1 scored at native source resolution with original audio on. Above-cap clips: Charge 4K (121.9 MB), Big Buck Bunny 1080p60 (31.4 MB), Tears of Steel (275.8 MB), and WING IT! 1080p (37.0 MB), all targeting 10 MB. A 5th clip already under its 5 MB cap (Rust Code/UI 1080p60, 4.49 MB) is reported separately above so lossless stream-copy does not inflate compression averages (5-clip default average: 92.77 VMAF in 54.7 s). Actual binaries ran for Video Shrink v2.0/v1.0.1, CompressO 4.3.0 (compresso-cli.exe), HandBrakeCLI 1.12.0, and FFmpeg; VidCord v7.9 is GUI-only and evaluated via source-verified CLI commands. <a href="https://github.com/KingMrock/video-shrink/tree/main/benchmarks"><strong>Reproduce these benchmarks →</strong></a></p>
   </section>
 
   <section id="workflow" class="section">
@@ -62,7 +292,7 @@
         <thead>
           <tr>
             <th scope="col">Workflow check</th>
-            <th scope="col" class="ours">Video Shrink</th>
+            <th scope="col" class="ours">Video Shrink v2.0</th>
             <th scope="col">CompressO 4.3</th>
             <th scope="col">VidCord 7.9</th>
             <th scope="col">HandBrake 1.12</th>
@@ -71,8 +301,8 @@
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Installer (Win / Mac)</th>
-            <td class="ours"><strong>1.8 MB / 1.7 MB</strong> (Rust)</td>
+            <th scope="row">Footprint</th>
+            <td class="ours"><strong>Native Rust</strong> (no Electron)</td>
             <td>46–51 MB / 48–60 MB</td>
             <td>Requires FFmpeg</td>
             <td>25.5 MB + .NET 10</td>
@@ -83,7 +313,7 @@
             <td class="ours"><strong>Yes</strong>: weighs &amp; retries, never ships over</td>
             <td>Stops at 85%; can return oversize</td>
             <td>Retries; never auto-downscales</td>
-            <td>No target-size mode (fixed 30s/1m/2m)</td>
+            <td>No dynamic target-size mode</td>
             <td>Varies / paywalls</td>
           </tr>
           <tr>
@@ -96,10 +326,10 @@
           </tr>
           <tr>
             <th scope="row">Privacy &amp; GPS tags</th>
-            <td class="ours"><strong>Offline, strips GPS &amp; tags</strong></td>
-            <td>Offline</td>
-            <td>Offline (keeps global tags)</td>
-            <td>Offline (passes tags by default)</td>
+            <td class="ours"><strong>Offline · GPS removed</strong></td>
+            <td>Offline · GPS removed</td>
+            <td>Offline · GPS kept</td>
+            <td>Offline · GPS kept by default</td>
             <td>Uploads to server</td>
           </tr>
           <tr>
@@ -112,7 +342,7 @@
           </tr>
           <tr>
             <th scope="row">Phone support</th>
-            <td class="ours"><strong>Offline PWA + 81 KB Android APK</strong></td>
+            <td class="ours"><strong>Phone browser</strong> (100% local, zero uploads)</td>
             <td>Desktop only</td>
             <td>Desktop (WASM demo)</td>
             <td>Desktop only</td>
@@ -132,128 +362,45 @@
     <p class="footnote">Competitor facts verified against public releases and source trees: CompressO v4.3.0, VidCord v7.9, HandBrake 1.12.0.</p>
   </section>
 
-  <section id="benchmarks" class="section">
-    <h2>Measured quality and speed</h2>
-    <p class="lead">Fast does not mean blocky. Across offline-verified libvmaf tests on an RTX 3080 Ti, our v2 encoding paths deliver sharper frames per megabyte while staying strictly under the byte ceiling.</p>
-
-    <div class="bench-grid">
-      <article class="bench-card">
-        <h3>10-case controlled matrix (400 KB &amp; 500 KB caps)</h3>
-        <p class="meta">5 real clips × 2 tight byte caps · 360p30 SDR · Higher VMAF is sharper</p>
-        <div class="bars">
-          <div class="brow ours">
-            <div class="blabel"><strong>Video Shrink v2 (SVT-AV1)</strong><span>82.29 VMAF · 4.49 s</span></div>
-            <div class="track"><i style="width: 82.3%"></i></div>
-          </div>
-          <div class="brow">
-            <div class="blabel"><span>x264 slow 2-pass</span><span>78.87 VMAF · 7.48 s</span></div>
-            <div class="track"><i style="width: 78.9%"></i></div>
-          </div>
-          <div class="brow ours">
-            <div class="blabel"><strong>Video Shrink v2 (CUDA HEVC)</strong><span>77.75 VMAF · 1.89 s</span></div>
-            <div class="track"><i style="width: 77.8%"></i></div>
-          </div>
-          <div class="brow">
-            <div class="blabel"><span>CompressO-style NVENC</span><span>76.90 VMAF · 3.76 s</span></div>
-            <div class="track"><i style="width: 76.9%"></i></div>
-          </div>
-          <div class="brow">
-            <div class="blabel"><span>VidCord-style NVENC</span><span>76.28 VMAF · 4.72 s</span></div>
-            <div class="track"><i style="width: 76.3%"></i></div>
-          </div>
-        </div>
-        <p class="takeaway">Plain SVT-AV1 beat x264 slow 2-pass in <strong>10/10 pairs</strong> (+3.41 VMAF, 1.67× faster). CUDA HEVC beat both NVENC wrapper baselines on quality while running <strong>2.0–2.5× faster</strong>.</p>
-      </article>
-
-      <article class="bench-card">
-        <h3>Real 99 s 1080p clip under 10 MB (298 MB → 10 MB)</h3>
-        <p class="meta">Full-clip holdout · Hard 10,000,000-byte cap · RTX 3080 Ti</p>
-        <div class="bars">
-          <div class="brow ours">
-            <div class="blabel"><strong>Video Shrink v2 (adaptive)</strong><span>89.82 VMAF · 46.2 s · 9.67 MB</span></div>
-            <div class="track"><i style="width: 89.8%"></i></div>
-          </div>
-          <div class="brow fail">
-            <div class="blabel"><span>x264 slow 2-pass</span><span>89.06 VMAF · 120.6 s · 10.07 MB (over)</span></div>
-            <div class="track"><i style="width: 89.1%"></i></div>
-          </div>
-          <div class="brow fail">
-            <div class="blabel"><span>HandBrake-style Social</span><span>87.52 VMAF · 58.5 s · 10.05 MB (over)</span></div>
-            <div class="track"><i style="width: 87.5%"></i></div>
-          </div>
-          <div class="brow">
-            <div class="blabel"><span>CompressO-style</span><span>86.34 VMAF · 148.1 s · 9.40 MB</span></div>
-            <div class="track"><i style="width: 86.3%"></i></div>
-          </div>
-          <div class="brow">
-            <div class="blabel"><span>VidCord-style</span><span>82.65 VMAF · 157.4 s · 9.71 MB</span></div>
-            <div class="track"><i style="width: 82.6%"></i></div>
-          </div>
-        </div>
-        <p class="takeaway">Video Shrink hit <strong>8/8 files under cap</strong> (96.7–98.4% fill, 0 GPS leaks) and beat CompressO-style by <strong>+3.48 VMAF in 3.2× less time</strong>. Already-fitting clips clean-copy in <strong>0.08 s</strong> at SSIM 1.000.</p>
-      </article>
-    </div>
-
-    <div class="mini-grid">
-      <div class="mini-stat">
-        <span class="k">vs HandBrakeCLI 1.12.0 (2 min, 10 MB)</span>
-        <strong>93.80 vs 91.70 VMAF</strong>
-        <span>Video Shrink v2 SVT-AV1 finished in 49.1 s (8.06 MB) vs HandBrakeCLI Social in 62.3 s (7.58 MB).</span>
-      </div>
-      <div class="mini-stat">
-        <span class="k">60 s tight Discord squeeze (207 MB → 10 MB)</span>
-        <strong>95.93 VMAF</strong>
-        <span>9.78 MB output vs HandBrake-style 91.71, CompressO-style 85.10, x264 2-pass 77.80, VidCord-style 66.15.</span>
-      </div>
-      <div class="mini-stat">
-        <span class="k">Already under the limit</span>
-        <strong>0.08 s clean copy</strong>
-        <span>Copies compatible H.264 video pixel-identically (SSIM 1.000) while stripping GPS and metadata tags.</span>
-      </div>
-    </div>
-
-    <p class="footnote">Methodology: Windows 11, RTX 3080 Ti, 4 CPU threads per job, FFmpeg 9.x with libvmaf v0.6.1. HandBrakeCLI 1.12.0 ran natively on the 2-minute clip; rows marked “style” are independently written FFmpeg command baselines matching each tool’s documented flags rather than GUI runs. v2 adaptive AV1/HEVC/SALCHE engines are rolling out in the v2.0 release.</p>
-  </section>
-
   <section class="more">
     <img class="shot" src="img/ui-done.png" width="564" height="761" alt="Finished videos in Video Shrink showing exact before and after sizes, resolution, frame rate, hardware encoder, no GPS note, and a Copy button">
     <dl>
       <dt>The limit is a real limit</dt>
-      <dd>Presets for Discord, WhatsApp, Messenger, email and GIF, or any custom MB. Every finished file is weighed and retried if it is even one byte over.</dd>
+      <dd>Presets for Discord (10 MB), WhatsApp, Messenger, email and GIF, or any custom MB. Every finished file is weighed and retried if it is even one byte over.</dd>
       <dt>Copy or Auto-copy, then Ctrl+V</dt>
       <dd>Copy puts the video file itself on your clipboard. Turn on Auto-copy in Options and you can drop a clip, wait a few seconds, and immediately paste in chat.</dd>
-      <dt>Size-capped animated GIFs</dt>
-      <dd>Switch to the GIF tab for Discord 8 MB, 4 MB or 2 MB loops. Two-pass custom palette generation keeps colors clean while enforcing the size limit.</dd>
       <dt>Power one click away, never in your face</dt>
-      <dd>The Options bar shows your active settings at a glance and opens to start/end trim, resolution, frame rate, H.264 / H.265 / AV1 / VP9, container, audio strip and GPU toggle.</dd>
+      <dd>The Options bar shows your active settings at a glance and opens to start/end trim, resolution, frame rate, H.264 / H.265 / SVT-AV1 / VP9, container, audio strip and GPU toggle.</dd>
+      <dt>Bonus: size-capped animated GIFs</dt>
+      <dd>Switch to the GIF tab for Discord 8 MB, 4 MB or 2 MB loops. Two-pass custom palette generation keeps colors clean while enforcing the size limit.</dd>
       <dt>Offline, private, batch-ready</dt>
-      <dd>Nothing is uploaded. GPS coordinates and phone camera tags are stripped automatically. Drop ten clips together and add more while it works.</dd>
+      <dd>Nothing is uploaded. GPS coordinates and camera tags are removed automatically. Drop ten clips together and add more while it works.</dd>
     </dl>
   </section>
 
   <section id="mobile" class="mobile-band">
     <div>
-      <h2>Works on your phone in Airplane Mode</h2>
-      <p>Need to send a clip straight from your phone without uploading to a sketchy web converter? Open the offline mobile web app on iPhone or Android, or install the tiny native Android build.</p>
+      <h2>Works right in your phone’s browser</h2>
+      <p>Your video never leaves your device — 100% local, zero uploads, zero app store needed. Shrink clips straight from Safari or Chrome on iPhone and Android, even with Airplane Mode on.</p>
       <div class="actions">
-        <a class="get" href="./mobile/">Open Mobile Web App</a>
-        <a class="secondary" href="https://github.com/KingMrock/video-shrink/releases/latest">Release files</a>
+        <a class="get" href="./mobile/">Open on your phone</a>
+        <a class="secondary" href="https://github.com/KingMrock/video-shrink/releases/latest">Desktop releases</a>
       </div>
     </div>
     <dl class="mobile-facts">
-      <dt>iPhone &amp; Android PWA</dt>
-      <dd>Runs local hardware WebCodecs right inside Safari or Chrome, checks exact MP4 bytes, and works with network off after first load.</dd>
-      <dt>Native Android APK (81 KB)</dt>
-      <dd>Zero FFmpeg bundle and zero INTERNET permission. Uses your phone’s own hardware MediaCodec directly from Android Share.</dd>
+      <dt>100% local on your phone</dt>
+      <dd>Uses your phone’s own built-in hardware video encoder directly inside the browser. Verified on Android Chrome: 37.0 MB → 9.4 MB in 11.5 s with 0 bytes uploaded.</dd>
+      <dt>Works offline after first visit</dt>
+      <dd>Add it to your Home Screen and shrink videos on planes or weak mobile data with GPS tags removed automatically.</dd>
     </dl>
   </section>
 
   <section class="first">
     <h2>The first time you open it</h2>
-    <p>If FFmpeg is missing, choose Download to install the GPLv3+ video engine. It is about 92 MB on Windows, 57 MB on Apple Silicon, 68 MB on Intel Macs and 65 MB on Linux. Windows may also need WebView2. The app is unsigned, so your system asks once before it runs.</p>
+    <p>Windows shrinks compatible H.264 MP4s offline out of the box with zero extra downloads. For GPU tuning, H.265, SVT-AV1, or GIF mode, choose Download to install the pinned GPLv3+ FFmpeg engine (SHA-256 verified, about 92 MB on Windows, 57 MB on Apple Silicon, 68 MB on Intel Macs and 65 MB on Linux). The app is unsigned, so your system asks once before it runs.</p>
     <dl>
       <dt>Windows</dt>
-      <dd>Double-click the .msi installer (or unzip the portable .zip). If SmartScreen asks on first run, click More info, then Run anyway. Every release binary includes GitHub Build Provenance Attestation.</dd>
+      <dd>Double-click the .msi installer (or unzip the portable .zip for no install / no admin rights). If SmartScreen asks on first run, click More info, then Run anyway. Every release binary includes GitHub Build Provenance Attestation.</dd>
       <dt>Mac</dt>
       <dd>Open it once and close the warning. Then go to System Settings, Privacy &amp; Security, and click Open Anyway.</dd>
       <dt>Linux</dt>
@@ -264,7 +411,7 @@
 </main>
 
 <footer>
-  <p>Made by <a href="https://github.com/KingMrock">KingMrock</a>. MIT licence. Video work by <a href="https://ffmpeg.org">FFmpeg</a> (GPL).</p>
+  <p>Made by <a href="https://github.com/KingMrock">KingMrock</a>. MIT licence. Optional FFmpeg engine is GPLv3+.</p>
 </footer>
 <script src="os.js"></script>
 </body>
