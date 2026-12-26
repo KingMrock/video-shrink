@@ -7,6 +7,8 @@ const FILL: f64 = 0.985;
 const MIN_VIDEO: f64 = 50_000.;
 const HALVE_FPS_BELOW: f64 = 0.032;
 const GIF_BYTES_PER_PIXEL_FRAME: f64 = 0.16;
+/// A finished encode below this share of the limit could not spend its bitrate.
+const UNDERFILLED: f64 = 0.65;
 
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -162,6 +164,28 @@ fn eff(codec: &str) -> f64 {
     }
 }
 pub fn plan(i: &Info, o: &Options) -> Plan {
+    plan_for(i, o, 1.)
+}
+/// Plans again after a downscaled encode left much of the limit unused, which means the
+/// clip is far simpler than its pixel count suggests (screen recordings, slides). Returns
+/// a plan only when the measured bitrate leaves room for more pixels or more frames.
+pub fn sharper(i: &Info, o: &Options, p: &Plan, bytes: u64) -> Option<Plan> {
+    if p.max_bytes == 0 || p.copy || bytes as f64 >= UNDERFILLED * p.max_bytes as f64 {
+        return None;
+    }
+    let fixed = p.audio_bps * p.duration / 8. + p.overhead;
+    let spent = (bytes as f64 - fixed).max(1.) * 8. / p.duration;
+    let need = (spent / i.comfort(p.dim, p.fps, p.codec)).min(1.);
+    let mut n = plan_for(i, o, need);
+    if p.mono_audio {
+        reclaim_mono(i, &mut n);
+    }
+    let gains = n.dim.pixels() > p.dim.pixels() || n.fps > p.fps + 0.01;
+    let loses = n.dim.pixels() < p.dim.pixels() || n.fps < p.fps - 0.01;
+    (n.error.is_empty() && !n.copy && gains && !loses).then_some(n)
+}
+/// `need` scales the typical bitrate for a size and frame rate to this clip's measured one.
+fn plan_for(i: &Info, o: &Options, need: f64) -> Plan {
     let is_gif = o.mode == "gif";
     let (codec, containers): (&'static str, &'static [&'static str]) = if is_gif {
         ("gif", &["gif"])
@@ -317,7 +341,7 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
                     } else {
                         0.44
                     };
-                    if i.comfort(dim, rate, codec) * floor <= room {
+                    if i.comfort(dim, rate, codec) * need * floor <= room {
                         break;
                     }
                 }
@@ -330,7 +354,7 @@ pub fn plan(i: &Info, o: &Options) -> Plan {
             && i.fps >= 50.
             && (dim.short() < 540.min(short)
                 || (dim.short() < 720.min(short)
-                    && room / (dim.pixels() * fps * eff(codec)) < HALVE_FPS_BELOW))
+                    && room / (dim.pixels() * fps * eff(codec)) < HALVE_FPS_BELOW * need))
         {
             p.fps = i.fps / 2.;
             (dim, a, room) = fit(p.fps);

@@ -1,6 +1,6 @@
 use crate::{
     encode::encode,
-    plan::{plan, Dim, Info, Options},
+    plan::{plan, sharper, Dim, Info, Options},
     probe,
     process::Job,
     setup::{self, command},
@@ -302,6 +302,81 @@ fn mono_reclaim_transfers_saved_bits_to_video() {
     assert!(p.mono_audio);
     assert_eq!(p.audio_bps, 64_000.);
     assert_eq!(p.video_bps, before_v + 64_000.);
+}
+/// 30 s of 1080p60 screen recording at 8.2 Mb/s.
+fn screen() -> Info {
+    Info {
+        duration: 30.,
+        bytes: 31_429_265,
+        video_bps: 8.24e6,
+        codec: "vp9".into(),
+        audio_codec: "opus".into(),
+        audio_bps: 128e3,
+        ..game()
+    }
+}
+#[test]
+fn unused_limit_restores_resolution_and_frame_rate() {
+    let i = screen();
+    let mut o = Options {
+        gpu: true,
+        ..Default::default()
+    };
+    let mut p = plan(&i, &o);
+    assert_eq!(p.dim.short(), 720);
+    crate::plan::reclaim_mono(&i, &mut p);
+    let n = sharper(&i, &o, &p, 5_242_074).unwrap();
+    assert_eq!((n.dim, n.fps), (i.dim(), 60.));
+    assert!(n.mono_audio && n.estimate <= p.max_bytes as f64);
+    // A clip that used its budget keeps the original decision.
+    assert!(sharper(&i, &o, &p, 6_500_000).is_none());
+    assert!(sharper(&i, &o, &p, 9_100_000).is_none());
+    // Nothing to restore at full size.
+    assert!(sharper(&i, &o, &n, 4_575_122).is_none());
+    // Explicit choices win.
+    o.res = "720".into();
+    let fixed = plan(&i, &o);
+    assert!(sharper(&i, &o, &fixed, 3_000_000).is_none());
+    o.res = "auto".into();
+    // A long recording first drops to half the frames, then gets them back.
+    let long = Info {
+        duration: 240.,
+        bytes: 250_000_000,
+        ..i
+    };
+    let p = plan(&long, &o);
+    assert_eq!(p.fps, 30.);
+    let n = sharper(&long, &o, &p, 3_000_000).unwrap();
+    assert!(n.fps == 60. && n.dim.short() >= p.dim.short());
+}
+#[test]
+fn restored_plan_never_shrinks_and_never_exceeds_the_limit() {
+    let o = Options::default();
+    for secs in [8., 20., 45., 90., 300.] {
+        for rate in [2e6, 8e6, 40e6] {
+            for side in [(1920, 1080), (3840, 2160), (1080, 1920)] {
+                let i = Info {
+                    width: side.0,
+                    height: side.1,
+                    duration: secs,
+                    video_bps: rate,
+                    bytes: (rate * secs / 8.) as u64 + 1_000_000,
+                    ..game()
+                };
+                let p = plan(&i, &o);
+                if p.copy || !p.error.is_empty() {
+                    continue;
+                }
+                for share in [0.05, 0.2, 0.4, 0.6, 0.64] {
+                    if let Some(n) = sharper(&i, &o, &p, (p.max_bytes as f64 * share) as u64) {
+                        assert!(n.dim.pixels() >= p.dim.pixels() && n.fps >= p.fps);
+                        assert!(n.dim != p.dim || n.fps > p.fps);
+                        assert!(n.estimate <= n.max_bytes as f64);
+                    }
+                }
+            }
+        }
+    }
 }
 fn fixture() -> Result<(tempfile::TempDir, setup::Tools, Info)> {
     let t = setup::resolve(None).expect("Provide ffmpeg and ffprobe on PATH or in bin/");

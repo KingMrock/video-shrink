@@ -1,5 +1,5 @@
 use crate::{
-    plan::{plan, reclaim_mono, Info, Options, Plan, LADDER},
+    plan::{plan, reclaim_mono, sharper, Info, Options, Plan, LADDER},
     process::Job,
     setup::{command, Tools},
     video::{self, Hardware},
@@ -568,8 +568,9 @@ pub fn encode<'a>(
     // Apply the NVENC VBV startup allowance directly to `b` so that if Attempt 1
     // overshoots, `smaller_rate()` always scales strictly DOWN from the actual
     // rate that overshot (never jumping back up on Attempt 2 for short clips).
+    let startup = |ask: f64, p: &Plan| ask * 0.985 * p.duration / (p.duration + 0.65);
     let mut b = if hw.is_some() && p.max_bytes > 0 {
-        ask * 0.985 * p.duration / (p.duration + 0.65)
+        startup(ask, &p)
     } else {
         ask
     };
@@ -600,6 +601,25 @@ pub fn encode<'a>(
             run.cpu(&p, b)?
         };
         if p.max_bytes == 0 || bytes <= p.max_bytes {
+            // A simple clip can leave most of the limit unused after a downscale. The GPU
+            // makes one more pass at the size it can afford; the first file stays as backup.
+            if let Some((h, mut n)) = hw.zip(sharper(i, o, &p, bytes)) {
+                let backup = own.path().join("backup");
+                fs::rename(&run.partial, &backup)?;
+                run.attempt += 1;
+                run.began = Instant::now();
+                let rate = startup(n.video_bps, &n);
+                let made = run.hardware(&n, h, cuda, rate);
+                job.check()?;
+                if made.is_ok_and(|size| size <= n.max_bytes) {
+                    n.gpu = p.gpu;
+                    n.cuda = p.cuda;
+                    p = n;
+                } else {
+                    let _ = fs::remove_file(&run.partial);
+                    fs::rename(&backup, &run.partial)?;
+                }
+            }
             return publish(&run.partial, dir, i, p, job);
         }
         run.attempt += 1;
