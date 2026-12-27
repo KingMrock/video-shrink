@@ -1,23 +1,30 @@
-Drop videos, pick where they are going, paste the smaller files in the chat. Video work stays on your computer.
+## What's new in v1.1.1
 
-**What's new in v1.1.0:**
-- **Native Windows encoding with zero extra downloads:** Compatible H.264 MP4 clips shrink offline on Windows out of the box using D3D11 Media Foundation and a built-in Rust MP4 cleaner — no FFmpeg download needed until you pick GIF mode, AV1/HEVC/VP9, HDR tone-mapping, or non-MP4 inputs.
-- **GIF mode:** Switch to the **GIF** tab for Discord 8 MB, 4 MB, 2 MB, or custom size-capped animated GIFs with two-pass custom palettes.
-- **Sharper default quality & fairer benchmarks:** Powered by FFmpeg + GPU NVENC/AMF/QSV/VideoToolbox and SVT-AV1 (`libsvtav1`), with an upgraded resolution/FPS ladder, zero-copy CUDA path, automatic mono downmix when audio is already mono, and a 3-try GPU retry margin. Full reproducible **ByteCapBench** receipts (equal `0x0F` CPU mask, zero thread overrides) live in `benchmarks/`.
-- **Cleaner workflow:** Compact **Options** summary bar, honest **Auto-copy** to clipboard, Discord 10 MB default, and a 100% local phone browser tool (`https://kingmrock.github.io/video-shrink/mobile/`) with zero uploads.
-- **Privacy & provenance:** Strips GPS location (container tags and MP4 `loci` atoms), creation dates, and personal metadata from every output; standard WiX `.msi` + portable `.zip` on Windows; every release file includes `SHA256SUMS.txt` and GitHub Build Provenance Attestations (`gh attestation verify <file> -R KingMrock/video-shrink`).
+- **Sharper screen recordings.** When a reduced-resolution GPU encode uses less than 65% of the limit, Video Shrink can try a higher resolution. The extra pass takes longer. If it fails or exceeds the limit, the first copy is still available.
+- **Better H.265 quality on supported NVIDIA cards.** The encoder now adjusts quality across frames using temporal adaptive quantization alone.
+- **Windows recovery.** If the built-in software encoder fails before producing a usable file, Video Shrink clears the partial file and tries once more.
+- **Simpler downloads.** The [download page](https://kingmrock.github.io/video-shrink/) picks a file for your computer or opens the phone tool.
 
-Native Rust + Tauri v2 app using your system webview (no Electron, no bundled FFmpeg). For GIF mode, AV1/HEVC/VP9, macOS/Linux, or non-MP4 clips, it uses your existing FFmpeg and ffprobe or offers a one-time, SHA-256 verified GPLv3+ download (about 92 MB on Windows, 57–68 MB on macOS, or 65 MB on Linux). After setup, all video work runs offline.
+### What we measured
+
+In our 10 MB tests, the H.264 screen recording went from 720p to 1080p. Its picture quality score rose from 79.92 VMAF to 98.13 VMAF. <!-- claim clip=webm subject=h264_before --> <!-- claim clip=webm subject=h264_after -->
+H.265 scores improved on all seven clips. The 4K Charge MP4 went from 87.59 VMAF to 91.46 VMAF. <!-- claim clip=charge subject=h265_before --> <!-- claim clip=charge subject=h265_after -->
+
+See the [before and after measurements](https://github.com/KingMrock/video-shrink/blob/v1.1.1/benchmarks/AB_TABLE.md). Both builds were scored with the same correction for missing color tags.
+
+## Downloads
+
+Windows can shrink compatible H.264 MP4 files with its built-in encoder. Other desktop jobs use FFmpeg and ffprobe. If needed, Video Shrink offers a one-time download and checks its SHA-256. After setup, video processing works offline.
 
 | System | File |
 |---|---|
-| Windows 10 and 11, 64-bit | `VideoShrink-1.1.0-win-x64.msi` (standard WiX Windows Installer) |
-| Windows, portable | `VideoShrink-1.1.0-win-x64.zip` (unzip the whole folder, open `VideoShrink.exe`) |
-| Mac with an Apple chip | `VideoShrink-1.1.0-mac-arm64.dmg` |
-| Mac with an Intel chip | `VideoShrink-1.1.0-mac-x64.dmg` |
-| Linux, 64-bit | `VideoShrink-1.1.0-linux-x64.AppImage` |
+| Windows 10 and 11, 64-bit | `VideoShrink-1.1.1-win-x64.msi` (standard WiX Windows Installer) |
+| Windows, portable | `VideoShrink-1.1.1-win-x64.zip` (unzip the whole folder, open `VideoShrink.exe`) |
+| Mac with an Apple chip | `VideoShrink-1.1.1-mac-arm64.dmg` |
+| Mac with an Intel chip | `VideoShrink-1.1.1-mac-x64.dmg` |
+| Linux, 64-bit | `VideoShrink-1.1.1-linux-x64.AppImage` |
 
-The files are not signed with a paid certificate, so your system asks once before the first start. How to allow it: https://github.com/KingMrock/video-shrink#first-start
+The installers are unsigned, so your system may ask before opening them. See the [first-start instructions](https://github.com/KingMrock/video-shrink#first-start) and compare your download with `SHA256SUMS.txt` on the release page.
 
 ## Optional FFmpeg download
 
