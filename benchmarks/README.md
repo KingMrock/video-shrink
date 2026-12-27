@@ -1,6 +1,6 @@
 # ByteCapBench
 
-**ByteCapBench** compares video encoders under a **10,000,000-byte (10 MB)** limit. The tests cover MP4, MKV, MOV and WebM, with audio enabled.
+**ByteCapBench** compares video encoders under a **10,000,000-byte (10 MB)** limit, Discord's free limit until August 2026. The tests cover MP4, MKV, MOV and WebM, with audio enabled.
 
 ## What changed in v1.1.1
 
@@ -11,6 +11,18 @@ The [before and after measurements](AB_TABLE.md) compare the earlier encoder wit
 - **Other H.264 clips.** All six scores stayed the same, including the high-motion MOV.
 
 The A/B table uses the corrected scores for both builds. The columns marked `Hist` use the earlier scoring method. When an HD source lacks a color matrix, the updated fair runner labels both inputs BT.709 before scaling for VMAF. It leaves tagged sources alone. This changes scoring only.
+
+## Discord's 20 MB limit
+
+The example on the website comes from this test. The v1.1.1 app shrank three of the clips to fit **20,000,000 bytes**, using H.264 on an NVIDIA RTX 3080 Ti. Each copy kept its sound and lost its location data.
+
+| Clip | Original | Copy | Size of the copy | Time | Attempts |
+|---|---:|---:|---:|---:|---:|
+| Charge, 4K | 121,892,618 bytes | 18,289,769 bytes | 2580 x 1080 | 11.6 s | 1 |
+| WING IT! | 36,992,016 bytes | 19,335,272 bytes | 1920 x 1080 | 14.2 s | 2 |
+| Tears of Steel | 275,773,999 bytes | 16,060,856 bytes | 1920 x 800 | 10.0 s | 1 |
+
+These are single runs on a busy, shared PC limited to four processor threads, so times will vary. Picture quality was not scored in this test. Everything below uses the 10 MB limit.
 
 ## Earlier v1.1 comparison
 

@@ -66,5 +66,7 @@ test('every Discord size matches the free upload limit', () => {
   // Version 1.1.0 saved 10 for Discord. No button may claim it, so those users get the new default.
   assert.ok(!chips.some((c) => c.value === '10'));
   assert.match(read('docs/mobile/index.html'), /data-mb="20" aria-pressed="true">Discord<span>20 MB</);
+  // The phone tool must start from the selected button, never from its own copy of the number.
+  assert.match(read('docs/mobile/app.js'), /^let limit = Number\(\$\('#presets \[aria-pressed="true"\]'\)\.dataset\.mb\)/m);
   assert.match(read('README.md'), /\| Discord \| 20 MB \|/);
 });

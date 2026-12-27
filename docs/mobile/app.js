@@ -2,7 +2,7 @@ import { shrink } from './engine.js';
 
 const $ = selector => document.querySelector(selector);
 const files = [], urls = [];
-let limit = 10, controller, installPrompt;
+let limit = Number($('#presets [aria-pressed="true"]').dataset.mb), controller, installPrompt;
 const mb = bytes => (bytes / 1e6).toLocaleString('en', { maximumFractionDigits: bytes < 1e6 ? 3 : 2 }) + ' MB';
 
 function message(text = '') {
