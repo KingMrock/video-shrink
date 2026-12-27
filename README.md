@@ -3,7 +3,7 @@
 Makes videos small enough to send. Drop them in, pick where they are going, press Shrink,
 then paste the smaller files straight into the chat.
 
-![Video Shrink: Drop. Shrink. Paste. 101.7 MB to 9.83 MB in 4.0 s](docs/img/launch-card.png)
+![Video Shrink: Drop. Shrink. Paste. 101.7 MB to 9.83 MB in 3.3 s](docs/img/launch-card.png)
 
 ## Download (no coding needed)
 
@@ -56,13 +56,12 @@ Under **Options**: trim, resolution, frame rate, H.264, H.265, SVT-AV1 or VP9, f
 
 | Button | Size | Why |
 |---|---|---|
-| Discord | 10 MB | Standard free file limit |
+| Discord | 20 MB | [Free upload limit since August 2026](https://support.discord.com/hc/en-us/articles/25444343291031-File-Attachments-FAQ) |
 | Discord Nitro Basic | 50 MB | Paid Nitro Basic limit |
 | WhatsApp | 64 MB | [WhatsApp's limit for videos](https://faq.whatsapp.com/823886715479103/) |
 | WhatsApp, light | 16 MB | Quick to send on mobile data |
 | Messenger | 25 MB | The long-standing limit; newer reports say more |
 | Email | 18 MB | Mail adds about a third to attachments, so this is what fits in a 25 MB message |
-| Medium | 20 MB | For servers and chats with a 20 MB cap |
 
 1 MB counts as 1,000,000 bytes, so a file that fits here also fits a limit counted in MiB.
 

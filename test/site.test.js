@@ -54,3 +54,18 @@ test('nothing public names a private folder', () => {
     if (fs.existsSync(file)) assert.ok(!secret.test(fs.readFileSync(file, 'latin1')), f);
   }
 });
+
+test('every Discord size matches the free upload limit', () => {
+  const app = read('src/index.html');
+  const chips = [...app.matchAll(/name="target" value="(\d+)"( checked)?><span>([^<]+)<span>(\d+) MB/g)]
+    .map(([, value, checked, name, label]) => ({ value, checked: Boolean(checked), name, label }));
+  assert.deepEqual(chips.filter((c) => c.checked), [{ value: '20', checked: true, name: 'Discord', label: '20' }]);
+  assert.ok(chips.every((c) => c.value === c.label));
+  // Saved choices are restored by value, so two buttons with one value would pick the wrong one.
+  assert.equal(new Set(chips.map((c) => c.value)).size, chips.length);
+  // Version 1.1.0 saved 10 for Discord. No button may claim it, so those users get the new default.
+  assert.ok(!chips.some((c) => c.value === '10'));
+  assert.match(read('docs/mobile/index.html'), /data-mb="20" aria-pressed="true">Discord<span>20 MB</);
+  assert.match(read('README.md'), /\| Discord \| 20 MB \|/);
+  assert.match(read('src-tauri/src/plan.rs'), /target_bytes: Some\(20_000_000\.\)/);
+});

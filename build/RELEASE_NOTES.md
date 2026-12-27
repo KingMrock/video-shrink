@@ -1,5 +1,6 @@
 ## What's new in v1.1.1
 
+- **Discord is now 20 MB.** Discord raised its free upload limit from 10 MB in August 2026. The Discord button uses the new limit in the app and the phone tool, so your videos can keep more detail. For 10 MB, choose *Custom*. The *Medium* button had the same size, so it is gone.
 - **Sharper screen recordings.** When a reduced-resolution GPU encode uses less than 65% of the limit, Video Shrink can try a higher resolution. The extra pass takes longer. If it fails or exceeds the limit, the first copy is still available.
 - **Better H.265 quality on supported NVIDIA cards.** The encoder now adjusts quality across frames using temporal adaptive quantization alone.
 - **Windows recovery.** If the built-in software encoder fails before producing a usable file, Video Shrink clears the partial file and tries once more.

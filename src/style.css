@@ -82,6 +82,7 @@ input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
 .tabs :checked + span { color: var(--text); font-weight: 600; text-decoration: underline 2px var(--accent); text-underline-offset: 7px; }
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .chips.three { grid-template-columns: repeat(3, 1fr); }
+.chips:not(.three) label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .chips label { position: relative; display: grid; }
 .chips label > span {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px;
