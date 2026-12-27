@@ -74,7 +74,7 @@ figure img { display: block; width: 100%; height: auto; border-radius: .45rem; }
 figcaption { padding-top: 1.5rem; }
 .size { margin: 1rem 0 .5rem; font-variant-numeric: tabular-nums; gap: .25rem; }
 .bar { height: .8rem; background: var(--muted); }
-.smaller { width: 7.47%; background: var(--accent); }
+.smaller { width: 15%; background: var(--accent); }
 figcaption details { margin-top: .5rem; }
 #faq { border-top: 1px solid color-mix(in srgb, var(--muted) 32%, transparent); }
 #faq summary { font-weight: 700; font-size: 1.125rem; }
