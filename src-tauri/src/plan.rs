@@ -56,7 +56,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             mode: "size".into(),
-            target_bytes: Some(20_000_000.),
+            target_bytes: Some(10_000_000.),
             res: "auto".into(),
             fps: "auto".into(),
             codec: "h264".into(),

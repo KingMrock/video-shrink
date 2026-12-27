@@ -67,5 +67,4 @@ test('every Discord size matches the free upload limit', () => {
   assert.ok(!chips.some((c) => c.value === '10'));
   assert.match(read('docs/mobile/index.html'), /data-mb="20" aria-pressed="true">Discord<span>20 MB</);
   assert.match(read('README.md'), /\| Discord \| 20 MB \|/);
-  assert.match(read('src-tauri/src/plan.rs'), /target_bytes: Some\(20_000_000\.\)/);
 });

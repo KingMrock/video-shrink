@@ -44,6 +44,17 @@ fn size_budget() {
     assert_eq!(p.estimate, 9_850_000.);
 }
 #[test]
+fn discord_limit_is_used_but_never_exceeded() {
+    let o = Options {
+        target_bytes: Some(20_000_000.),
+        ..Default::default()
+    };
+    let p = plan(&game(), &o);
+    assert_eq!(p.max_bytes, 20_000_000);
+    assert_eq!((p.dim.short(), p.fps), (1080, 60.));
+    assert!(p.estimate > 19_000_000. && p.estimate < 20_000_000.);
+}
+#[test]
 fn fps_and_audio() {
     let mut o = Options {
         target_bytes: Some(2_000_000.),
