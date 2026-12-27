@@ -1,6 +1,20 @@
 # ByteCapBench
 
-**ByteCapBench** is an open, reproducible hard-byte-cap video compression benchmark across four containers (**MP4, MKV, MOV, WebM**) targeting a strict **10,000,000-byte (10 MB)** limit with original audio preserved.
+**ByteCapBench** compares video encoders under a **10,000,000-byte (10 MB)** limit. The tests cover MP4, MKV, MOV and WebM, with audio enabled.
+
+## What changed in v1.1.1
+
+The [before and after measurements](AB_TABLE.md) compare the earlier encoder with the v1.1.1 development build on the same seven clips. All 28 files fit the limit and kept an audio track. These are single runs on a shared PC.
+
+- **Screen recording (WebM, H.264).** A second pass restored 1080p60 from 720p60. VMAF rose from 79.916 to 98.133. Total encoding time increased from 6.15 seconds to 25.16 seconds in this test.
+- **H.265 on NVIDIA.** Temporal adaptive quantization alone improved mean VMAF on all seven clips. The 4K Charge MP4 went from 87.585 to 91.464. The MKV version went from 87.605 to 91.452.
+- **Other H.264 clips.** All six scores stayed the same, including the high-motion MOV.
+
+The A/B table uses the corrected scores for both builds. The columns marked `Hist` use the earlier scoring method. When an HD source lacks a color matrix, the updated fair runner labels both inputs BT.709 before scaling for VMAF. It leaves tagged sources alone. This changes scoring only.
+
+## Earlier v1.1 comparison
+
+The following tables and chart retain the original scores. The full comparison across tools has not been rerun with the scoring correction. Avoid comparing those numbers directly with the new A/B scores.
 
 Every tool is run under **identical Windows kernel CPU affinity (`0x0F`, 4 logical cores)** via a nested Job Object, with **zero per-tool thread overrides** across all 69 launches and **12,200 full-reference `libvmaf v0.6.1` samples** scored on the native source display grid.
 
@@ -39,10 +53,7 @@ All four sources exceed 10 MB (`Charge` 4K `121.9 MB`, `Big Buck Bunny` 1080p60 
 | `bbb_1080p60.mov` (`81.6 MB`, HEVC MOV) | 12.3 s · 87.91 VMAF (`1.8×` faster) | 10.3 s · 89.02 VMAF | **21.8 s · 91.27 VMAF** | 37.0 s · 84.49 VMAF | 5.9 s · 89.09 VMAF (GPS kept) |
 | `code_ui_1080p60.webm` (`31.4 MB`, VP9/Opus) | 5.3 s · 74.83 VMAF (`2.8×` faster) | 7.8 s · 91.96 VMAF | **14.6 s · 97.57 VMAF** | 12.6 s · 0.00* (auto-crop shift) | 4.7 s · 98.02 VMAF (GPS kept) |
 
-### Honest Callout: Our 2 Open `v1.1.1` Quality Targets
-We publish every loss right beside every win. On the two non-MP4 clips above, rivals beat Video Shrink's default H.264 planner on sharpness:
-1. **`code_ui_1080p60.webm` (`74.83` vs CompressO GPU `97.57`):** Our conservative initial 60 fps bitrate ladder downscaled to `720p` (`5.24 MB`, leaving `4.76 MB` unused) on clean low-motion screen text. Fixing resolution retention for screen/UI content is queued for **`v1.1.1`**.
-2. **`bbb_1080p60.mov` (`87.91` vs CompressO GPU `91.27`):** On 40 s high-motion HEVC MOV input, our H.264 default trailed CompressO GPU by `3.36` VMAF (`H.265` narrowed that to `89.02`). Tuned 60 fps high-motion rate allocation is queued for **`v1.1.1`**.
+In this v1.1 run, alternatives scored higher than the default H.264 encoder on the WebM and MOV clips. The A/B table above shows how each changed in v1.1.1.
 
 ## Public Sources & Exact Inputs
 
@@ -50,15 +61,17 @@ See [public_manifest.json](public_manifest.json) for URLs, licences, and slice c
 
 | Clip | Source & Licence | Resolution & FPS | Input Bytes | SHA-256 (prefix) |
 |---|---|---|---:|---|
-| `charge_4k_dark.mp4` | [Charge — Blender Studio (2022), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/7/7a/Charge_-_Blender_Open_Movie-full_movie.webm) | `3840×1608 @ 24` | 121,892,618 | `84618c207dd63339` |
-| `bbb_1080p60.mp4` | [Big Buck Bunny — Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_60fps_normal.mp4.zip) | `1920×1080 @ 60` | 31,356,673 | `dae112fb57d159be` |
-| `tos_liveaction_1080p.mp4` | [Tears of Steel — Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip) | `1920×800 @ 24` | 275,773,999 | `ef613d849af045b4` |
-| `wingit_1080p.mp4` | [WING IT! — Blender Studio (2023), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/3/38/WING_IT%21_-_Blender_Open_Movie-full_movie.webm) | `1920×1080 @ 24` | 36,992,016 | `73b19f4d445991d8` |
+| `charge_4k_dark.mp4` | [Charge, Blender Studio (2022), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/7/7a/Charge_-_Blender_Open_Movie-full_movie.webm) | `3840×1608 @ 24` | 121,892,618 | `84618c207dd63339` |
+| `bbb_1080p60.mp4` | [Big Buck Bunny, Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/BBB/bbb_sunflower_1080p_60fps_normal.mp4.zip) | `1920×1080 @ 60` | 31,356,673 | `dae112fb57d159be` |
+| `tos_liveaction_1080p.mp4` | [Tears of Steel, Blender Foundation, CC-BY 3.0](https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip) | `1920×800 @ 24` | 275,773,999 | `ef613d849af045b4` |
+| `wingit_1080p.mp4` | [WING IT!, Blender Studio (2023), CC-BY 4.0](https://upload.wikimedia.org/wikipedia/commons/3/38/WING_IT%21_-_Blender_Open_Movie-full_movie.webm) | `1920×1080 @ 24` | 36,992,016 | `73b19f4d445991d8` |
 | `charge_4k_dark.mkv` | Lossless MKV remux of `charge_4k_dark.mp4` | `3840×1608 @ 24` | 121,886,771 | `8fea8d98f058ad64` |
 | `bbb_1080p60.mov` | 40 s HEVC MOV transcode of `bbb_1080p60` | `1920×1080 @ 60` | 81,617,368 | `6409931f38d7e0e5` |
 | `code_ui_1080p60.webm` | Deterministic Rust IDE/terminal render ([make_code_ui_clip.py](make_code_ui_clip.py), MIT) + CC-BY audio | `1920×1080 @ 60` | 31,429,265 | `47552794cbbe06df` |
 
-## Reproduce Locally
+## Reproduce the earlier comparison locally
+
+The runner requires the archived inputs, tool binaries and session records. The public checkout contains the scripts and report, with the original v1.1 tool hashes still enforced. Use `--verify` with the archived session files. A fresh run uses the updated scoring method.
 
 1. Install Python 3.11 x64, FFmpeg 9.x (with `libvmaf v0.6.1`, `libsvtav1`, NVENC), and the official comparison binaries (`VideoShrink.exe`, `HandBrakeCLI 1.12.0`, `compresso-cli.exe 4.3.0`).
 2. Prepare the seven public clips above (each seeded with the harmless synthetic GPS tag `+48.8577+002.2950/` via stream copy so privacy stripping is measured simultaneously).

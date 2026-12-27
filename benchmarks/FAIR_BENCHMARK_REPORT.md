@@ -216,9 +216,9 @@ These comparisons use Video Shrink GPU H.264 as the reference. Each is a single 
 
 ## Matched GPU and CPU comparisons
 
-Each count gives the number of inputs on which the rival beat the named Video Shrink mode. Only matched clips count. Speed and quality include files above the cap. The fit and GPS columns show how often the rival met each condition.
+Each count gives the number of inputs on which the alternative beat the named Video Shrink mode. Only matched clips count. Speed and quality include files above the cap. The fit and GPS columns show how often the alternative met each condition.
 
-| Part | VS mode | Rival | Matches | VS s | Rival s | Rival faster | Higher mean | Higher p10 | Rival fits | GPS removed |
+| Part | VS mode | Alternative | Matches | VS s | Alternative s | Alternative faster | Higher mean | Higher p10 | Alternative fits | GPS removed |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | A | VS H.264 | FF NVENC | 4 | 45.6317863 | 22.5905396 | 4 | 2 | 2 | 3 | 0 |
 | A | VS H.264 | CompressO GPU | 4 | 45.6317863 | 102.920444 | 0 | 2 | 1 | 4 | 4 |

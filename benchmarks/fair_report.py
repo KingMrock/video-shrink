@@ -203,7 +203,8 @@ def audit(folder, data, complete=True):
                 warnings.append(f'No internal CompressO log matched {key}.')
         probe_check(cell,row)
         score = read(cell/'score.json')
-        score_expected,fps = score_cmd(clip,cell)
+        # Archived sessions predate matrix probing. Verify the exact graph they used.
+        score_expected,fps = score_cmd(clip,cell,legacy='color_space' not in clip)
         check_flags(score['cmd'])
         need(score['rc']==0 and score['cmd']==score_expected and row['sample_fps']==fps and row['model']==MODEL,key)
         results = metrics(read(cell/'vmaf.json'))
@@ -261,18 +262,18 @@ def comparisons(data):
         for ref in [H,E,C,A]:
             if ref not in methods:
                 continue
-            for rival in ([N,G,V] if ref in [H,E] else [X,B,M,S]):
-                matches = [(c,idx[c,ref],idx[c,rival]) for c in cids if (c,ref) in idx and (c,rival) in idx]
+            for alternative in ([N,G,V] if ref in [H,E] else [X,B,M,S]):
+                matches = [(c,idx[c,ref],idx[c,alternative]) for c in cids if (c,ref) in idx and (c,alternative) in idx]
                 if not matches:
                     continue
-                pairs.append(dict(part=part,reference=ref,rival=rival,matched=[c for c,a,b in matches],
+                pairs.append(dict(part=part,reference=ref,alternative=alternative,matched=[c for c,a,b in matches],
                                   reference_seconds=float(total_s([a for c,a,b in matches])),
-                                  rival_seconds=float(total_s([b for c,a,b in matches])),
-                                  rival_faster=[c for c,a,b in matches if b['seconds']<a['seconds']],
-                                  rival_higher_mean=[c for c,a,b in matches if b['vmaf']>a['vmaf']],
-                                  rival_higher_p10=[c for c,a,b in matches if b['p10_vmaf']>a['p10_vmaf']],
-                                  rival_fits=[c for c,a,b in matches if b['cap_pass']],
-                                  rival_gps_removed=[c for c,a,b in matches if b['gps_stripped']]))
+                                  alternative_seconds=float(total_s([b for c,a,b in matches])),
+                                  alternative_faster=[c for c,a,b in matches if b['seconds']<a['seconds']],
+                                  alternative_higher_mean=[c for c,a,b in matches if b['vmaf']>a['vmaf']],
+                                  alternative_higher_p10=[c for c,a,b in matches if b['p10_vmaf']>a['p10_vmaf']],
+                                  alternative_fits=[c for c,a,b in matches if b['cap_pass']],
+                                  alternative_gps_removed=[c for c,a,b in matches if b['gps_stripped']]))
     return pairs
 
 
@@ -419,6 +420,9 @@ def render(data):
               '- VMAF uses §vmaf_v0.6.1§ on the original display grid, Lanczos scaling, YUV420p, relative start timestamps, '
               '4 samples/s on longer clips and 10 samples/s on the 30 s WebM. The p10 column is the linearly interpolated tenth percentile. '
               'Each group average gives each clip equal weight. The per-clip mean and p10 use the saved frame scores without prior rounding.',
+              ('- When the HD source has no color matrix, both inputs are labeled BT.709 before scaling.'
+               if all('color_space' in clip for clip in data['clips'].values()) else
+               '- This archived run predates the BT.709 correction for sources without a color matrix.'),
               '', '| Input | Bytes | Seconds | Picture, fps | Streams | SHA-256 |','|---|---:|---:|---|---|---|']
     for c,clip in data['clips'].items():
         lines.append(f"| §{Path(clip['path']).name}§ | {clip['bytes']:,} | {clip['duration']} | {clip['width']}×{clip['height']} {clip['fps']} | "
@@ -462,15 +466,15 @@ def render(data):
     lines += ['', '## Results above the Video Shrink GPU H.264 default','',
               'These comparisons use Video Shrink GPU H.264 as the reference. Each is a single observation.',
               '', *headline(data,idx),'', '## Matched GPU and CPU comparisons','',
-              'Each count gives the number of inputs on which the rival beat the named Video Shrink mode. '
-              'Only matched clips count. Speed and quality include files above the cap. The fit and GPS columns show how often the rival met each condition.','',
-              '| Part | VS mode | Rival | Matches | VS s | Rival s | Rival faster | Higher mean | Higher p10 | Rival fits | GPS removed |',
+              'Each count gives the number of inputs on which the alternative beat the named Video Shrink mode. '
+              'Only matched clips count. Speed and quality include files above the cap. The fit and GPS columns show how often the alternative met each condition.','',
+              '| Part | VS mode | Alternative | Matches | VS s | Alternative s | Alternative faster | Higher mean | Higher p10 | Alternative fits | GPS removed |',
               '|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for p in data['matched_comparisons']:
-        lines.append(f"| {p['part']} | {METHODS[p['reference']]} | {METHODS[p['rival']]} | {len(p['matched'])} | "
-                     f"{p['reference_seconds']} | {p['rival_seconds']} | {len(p['rival_faster'])} | "
-                     f"{len(p['rival_higher_mean'])} | {len(p['rival_higher_p10'])} | {len(p['rival_fits'])} | "
-                     f"{len(p['rival_gps_removed'])} |")
+        lines.append(f"| {p['part']} | {METHODS[p['reference']]} | {METHODS[p['alternative']]} | {len(p['matched'])} | "
+                     f"{p['reference_seconds']} | {p['alternative_seconds']} | {len(p['alternative_faster'])} | "
+                     f"{len(p['alternative_higher_mean'])} | {len(p['alternative_higher_p10'])} | {len(p['alternative_fits'])} | "
+                     f"{len(p['alternative_gps_removed'])} |")
     lines += ['', '## Before and after','',
               '**These are observed changes between runs.** The previous runs lack matched host-load traces and the new run pins all tools to four logical CPUs. '
               'Several methods had no original application limit. Their timing changes show why the difference cannot be assigned solely to removing flags. '

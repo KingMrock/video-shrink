@@ -1,4 +1,4 @@
-"""Run from the checkout with py -3.11 -B qa/bytecapbench_fair/run_bytecapbench_fair.py.
+"""Run from the checkout with py -3.11 -B benchmarks/run_bytecapbench_fair.py.
 Requires the archived QA inputs, executables, Windows x64, rs and Python 3.11.
 Use --verify to audit existing data. --fresh creates a new dated evidence directory.
 """
@@ -21,7 +21,8 @@ sys.dont_write_bytecode = True
 from fair_windows import Job, MASK, before_load
 
 ROOT = Path(__file__).resolve().parent
-QA, REPO = ROOT.parent, ROOT.parents[1]
+REPO = ROOT.parent if ROOT.name == 'benchmarks' else ROOT.parents[1]
+QA = REPO / 'qa'
 SITE = REPO.parent / 'video-shrink-v2-site'
 PUBLIC = QA / 'work_public_rc3'
 DIVERSE = QA / 'multiformat_diverse'
@@ -136,6 +137,7 @@ def probe(path, env, folder, name):
     need(len(raw) == int(f['size']), str(path))
     return dict(path=str(path), sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw),
                 width=v['width'], height=v['height'], fps=v['avg_frame_rate'],
+                color_space=v.get('color_space') or 'unknown',
                 video_codec=v['codec_name'], duration=float(f['duration']), frames=v.get('nb_frames'),
                 start=v.get('start_time'), audio_codec=a.get('codec_name'), audio_channels=a.get('channels'),
                 gps=bool(b'+48.8577' in raw or '+48.8577' in tags or 'location' in tags or 'iso6709' in tags),
@@ -223,9 +225,14 @@ def commands(method, clip, folder):
     return [common+['1','-an','-f','null','NUL'], common+['2']+audio]
 
 
-def score_cmd(clip, folder):
+def score_cmd(clip, folder, *, legacy=False):
     fps = 10 if clip['duration']<=35 else 4
-    filters = (f"setpts=PTS-STARTPTS,fps={fps}:round=near,scale={clip['width']}:{clip['height']}"
+    # An untagged HD source can otherwise trigger a one-sided BT.601 conversion
+    # when only the encoded file carries a matrix tag. Label both before scaling.
+    tags = ''
+    if not legacy and clip.get('color_space') in (None, '', 'unknown', 'unspecified'):
+        tags = 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,'
+    filters = (f"{tags}setpts=PTS-STARTPTS,fps={fps}:round=near,scale={clip['width']}:{clip['height']}"
                ":flags=lanczos,format=yuv420p,setsar=1")
     graph = (f'[0:v]{filters}[d];[1:v]{filters}[r];'
              f'[d][r]libvmaf=log_fmt=json:log_path=vmaf.json:model=version={MODEL}[q]')
