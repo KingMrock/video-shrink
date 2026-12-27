@@ -293,8 +293,7 @@ impl State {
             }
             Thumbnail(id) => {
                 let i = data().info(id)?.clone();
-                let tools = self.tools.lock().unwrap().clone();
-                match tools {
+                match self.resolve(w) {
                     Some(t) => json!(t.thumbnail(&i, &job)?),
                     None => json!("icon.png"),
                 }

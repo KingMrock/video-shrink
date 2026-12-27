@@ -4,6 +4,7 @@
 - **Sharper screen recordings.** When a reduced-resolution GPU encode uses less than 65% of the limit, Video Shrink can try a higher resolution. The extra pass takes longer. If it fails or exceeds the limit, the first copy is still available.
 - **Better H.265 quality on supported NVIDIA cards.** The encoder now adjusts quality across frames using temporal adaptive quantization alone.
 - **Windows recovery.** If the built-in software encoder fails before producing a usable file, Video Shrink clears the partial file and tries once more.
+- **Video previews are back on Windows.** With FFmpeg installed, the first MP4 files you added showed the app icon instead of a picture from the video.
 - **Simpler downloads.** The [download page](https://kingmrock.github.io/video-shrink/) picks a file for your computer or opens the phone tool.
 
 ### What we measured
