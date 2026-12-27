@@ -16,7 +16,7 @@ The A/B table uses the corrected scores for both builds. The columns marked `His
 
 The example on the website comes from this test. The v1.1.1 app shrank three of the clips to fit **20,000,000 bytes**, using H.264 on an NVIDIA RTX 3080 Ti. Each copy kept its sound and lost its location data.
 
-| Clip | Original | Copy | Size of the copy | Time | Attempts |
+| Clip | Original | Copy | Resolution | Time | Attempts |
 |---|---:|---:|---:|---:|---:|
 | Charge, 4K | 121,892,618 bytes | 18,289,769 bytes | 2580 x 1080 | 11.6 s | 1 |
 | WING IT! | 36,992,016 bytes | 19,335,272 bytes | 1920 x 1080 | 14.2 s | 2 |
