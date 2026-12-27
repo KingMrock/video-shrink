@@ -6,7 +6,12 @@ use crate::{
     process::Job,
 };
 use anyhow::{ensure, Context, Result};
-use std::{fs, path::Path, sync::OnceLock, time::Instant};
+use std::{
+    fs,
+    path::Path,
+    sync::OnceLock,
+    time::{Duration, Instant},
+};
 use windows::{
     core::{w, Interface, GUID, HSTRING},
     Win32::{
@@ -257,19 +262,24 @@ unsafe fn attempt(
     progress: &mut dyn FnMut(Progress),
 ) -> Result<bool> {
     let began = Instant::now();
-    let mut attrs = None;
-    MFCreateAttributes(&mut attrs, 4)?;
-    let attrs = attrs.context("No MF attributes")?;
+    let mut reader_attrs = None;
+    let mut writer_attrs = None;
+    MFCreateAttributes(&mut reader_attrs, 3)?;
+    MFCreateAttributes(&mut writer_attrs, 2)?;
+    let reader_attrs = reader_attrs.context("No source reader attributes")?;
+    let writer_attrs = writer_attrs.context("No sink writer attributes")?;
     let device = hardware.then(|| manager()).transpose()?;
     if let Some((_, dxgi)) = &device {
-        // The reader and sink keys share one GUID and one device.
-        attrs.SetUnknown(&MF_SOURCE_READER_D3D_MANAGER, dxgi)?;
+        reader_attrs.SetUnknown(&MF_SOURCE_READER_D3D_MANAGER, dxgi)?;
+        writer_attrs.SetUnknown(&MF_SINK_WRITER_D3D_MANAGER, dxgi)?;
     } else {
-        attrs.SetUINT32(&MF_SOURCE_READER_DISABLE_DXVA, 1)?;
+        reader_attrs.SetUINT32(&MF_SOURCE_READER_DISABLE_DXVA, 1)?;
     }
-    attrs.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, hardware as u32)?;
-    attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, 1)?;
-    let reader = MFCreateSourceReaderFromURL(&HSTRING::from(i.file.as_os_str()), &attrs)
+    for attrs in [&reader_attrs, &writer_attrs] {
+        attrs.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, hardware as u32)?;
+    }
+    reader_attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING, 1)?;
+    let reader = MFCreateSourceReaderFromURL(&HSTRING::from(i.file.as_os_str()), &reader_attrs)
         .context("Open source")?;
     reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
     // Keep SinkWriter throttling enabled so the read loop respects encoder
@@ -283,7 +293,7 @@ unsafe fn attempt(
         MF_FILEFLAGS_NONE,
         &url,
     )?;
-    let writer = MFCreateSinkWriterFromURL(&url, &stream, &attrs).context("Create MP4")?;
+    let writer = MFCreateSinkWriterFromURL(&url, &stream, &writer_attrs).context("Create MP4")?;
 
     // Stream indices in MF need not match the order of tracks in the file.
     let mut streams = Vec::new();
@@ -396,6 +406,37 @@ unsafe fn attempt(
     Ok(confirmed)
 }
 
+// A headless software MFT can still be tearing down when the next writer starts.
+// Retry the same bitrate once, including after falling back from hardware.
+fn with_fallback(
+    raw: &Path,
+    job: &Job,
+    hardware: &mut bool,
+    has_best: bool,
+    mut run: impl FnMut(bool) -> Result<bool>,
+) -> Result<bool> {
+    let mut retried = false;
+    loop {
+        job.check()?;
+        match run(*hardware) {
+            Err(_) if !has_best && !retried => {
+                job.check()?;
+                match fs::remove_file(raw) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                    _ => {}
+                }
+                if *hardware {
+                    *hardware = false;
+                } else {
+                    retried = true;
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            }
+            result => return result,
+        }
+    }
+}
+
 pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     // SAFETY: pin the system DLLs before the first delay-loaded call.
@@ -459,19 +500,13 @@ pub fn transcode(
         let mut attempts = 0;
         for n in 1..=4 {
             attempts = n;
-            job.check()?;
-            let result = match attempt(i, p, &raw, hardware, job, n, progress) {
-                Err(_) if hardware && best.is_none() => {
-                    job.check()?;
-                    if raw.exists() {
-                        fs::remove_file(&raw)?;
-                    }
-                    hardware = false;
-                    previous = None;
-                    attempt(i, p, &raw, false, job, n, progress)
-                }
-                result => result,
-            };
+            let was_hardware = hardware;
+            let result = with_fallback(&raw, job, &mut hardware, best.is_some(), |hw| {
+                attempt(i, p, &raw, hw, job, n, progress)
+            });
+            if was_hardware && !hardware {
+                previous = None;
+            }
             job.check()?;
             // Keep the validated candidate if a later refinement fails.
             if result.is_err() && best.is_some() {
@@ -558,4 +593,73 @@ pub fn transcode(
         }
     }
     anyhow::bail!("Windows encoder exceeded the size limit")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn software_retries_once_with_a_fresh_file_even_after_hardware_failure() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let raw = dir.path().join("windows.mp4");
+        for start_hw in [false, true] {
+            let mut hardware = start_hw;
+            let mut calls = Vec::new();
+            let mut failed_at = None;
+            let result = with_fallback(&raw, &Job::default(), &mut hardware, false, |hw| {
+                calls.push(hw);
+                assert!(!raw.exists());
+                if let Some(start) = failed_at {
+                    assert!(Instant::now().duration_since(start) >= Duration::from_millis(50));
+                    return Ok(false);
+                }
+                fs::write(&raw, b"partial")?;
+                if !hw {
+                    failed_at = Some(Instant::now());
+                }
+                anyhow::bail!("transient encoder error")
+            })?;
+            assert!(!result && !hardware);
+            assert_eq!(
+                calls,
+                if start_hw {
+                    vec![true, false, false]
+                } else {
+                    vec![false, false]
+                }
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn failed_refinement_and_cancellation_do_not_restart_the_encoder() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let raw = dir.path().join("windows.mp4");
+        for (has_best, cancel, expected) in [(true, false, 1), (false, true, 1), (false, false, 2)]
+        {
+            let job = Job::default();
+            let mut hardware = false;
+            let mut calls = 0;
+            let error = with_fallback(&raw, &job, &mut hardware, has_best, |_| {
+                calls += 1;
+                if cancel {
+                    job.cancel();
+                }
+                anyhow::bail!("failure {calls}")
+            })
+            .unwrap_err();
+            assert_eq!(calls, expected);
+            assert_eq!(
+                error.to_string(),
+                if cancel {
+                    "Cancelled".into()
+                } else {
+                    format!("failure {expected}")
+                }
+            );
+        }
+        Ok(())
+    }
 }
