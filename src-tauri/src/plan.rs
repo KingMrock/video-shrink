@@ -26,6 +26,8 @@ pub struct Info {
     pub audio_index: Option<u64>,
     #[serde(skip)]
     pub single_channel: bool,
+    #[serde(skip)]
+    pub native_timing: bool,
     pub audio_bps: f64,
     pub hdr: bool,
     pub transfer: String,

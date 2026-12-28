@@ -332,6 +332,7 @@ unsafe fn attempt(
             .iter()
             .any(|s| s.video && hardware_encoder(&writer, s.sink));
     let mut last = -1.;
+    let mut video_origin = None;
     let mut empty = 0;
     while streams.iter().any(|s| !s.done) {
         job.check()?;
@@ -364,6 +365,14 @@ unsafe fn attempt(
         }
         if let Some(sample) = sample {
             empty = 0;
+            // The MP4 check proves that the first displayed frame belongs at
+            // zero. The reader can still report its pre-edit composition time.
+            // Remove that origin once and retain the actual frame intervals.
+            if s.video {
+                let origin = *video_origin.get_or_insert(time);
+                time = time.checked_sub(origin).context("Invalid video time")?;
+                sample.SetSampleTime(time)?;
+            }
             let duration = sample.GetSampleDuration().unwrap_or(0);
             s.end = s.end.max(time.saturating_add(duration) as f64 / 1e7);
             job.check()?;
@@ -455,6 +464,7 @@ pub fn transcode(
     job: &Job,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
+    ensure!(i.native_timing, "MP4 timeline needs FFmpeg");
     ensure!(
         o.mode == "size"
             && !p.trimmed
@@ -535,6 +545,7 @@ pub fn transcode(
                 let made = crate::mp4::probe(&raw).context("Validate Windows MP4")?;
                 ensure!(
                     made.codec == "h264"
+                        && made.native_timing
                         && made.dim() == p.dim
                         && made.audio_index.is_some() == (p.audio_bps > 0.)
                         && (made.duration - p.duration).abs() < 0.25_f64.max(p.duration * 0.03),

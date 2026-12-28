@@ -102,6 +102,7 @@ pub fn parse(path: &Path, bytes: u64, data: &Value) -> Result<Info> {
         video_bps: 1000_f64.max(if bps > 0. { bps } else { total - audio_bps }),
         audio_index: a.and_then(|s| s["index"].as_u64()),
         single_channel: a.is_some_and(|s| s["channels"].as_u64() == Some(1)),
+        native_timing: false,
         audio_bps,
         hdr: matches!(transfer, "smpte2084" | "arib-std-b67"),
         transfer: transfer.into(),
