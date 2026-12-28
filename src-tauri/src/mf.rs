@@ -380,21 +380,16 @@ unsafe fn attempt(
         #[cfg(test)]
         hardware,
     );
-    if result.is_err() {
-        // A cancelled attempt can still have frames in the hardware work
-        // queue. Discard these before releasing the encoder and its surfaces.
-        let _ = writer.Flush(MF_SINK_WRITER_ALL_STREAMS.0);
-        // The synchronous reader has no outstanding ReadSample call. It may
-        // have reported MF_SOURCE_READERF_ERROR, which forbids further calls.
-    }
+    // End input even on cancellation. Flush discards pending samples and
+    // can leave Finalize blocked on the Windows software H.264 transform.
+    // Let synchronous Finalize drain the submitted frames instead. Never
+    // call the reader again after a possible MF_SOURCE_READERF_ERROR.
     #[cfg(test)]
     crate::native_tests::finalizing();
-    // No async callback is installed. Finalize waits for completion. Never
-    // publish a cancelled file even if it finalized successfully.
     let finished = writer.Finalize();
     #[cfg(test)]
     crate::native_tests::finalized();
-    result?;
+    result?; // A cancelled file is never eligible for publication.
     finished.context("Finish MP4")?;
     Ok(confirmed)
 }
