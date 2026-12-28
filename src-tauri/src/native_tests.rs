@@ -228,7 +228,7 @@ fn offline_engine() -> Result<()> {
         .env("PATH", "")
         .current_dir(dir.path())
         .status()?;
-    assert!(status.success());
+    assert!(status.success(), "offline child exited with {status}");
     for name in files {
         inspect(
             &t,

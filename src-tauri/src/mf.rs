@@ -346,6 +346,17 @@ unsafe fn attempt(
                 Some(&mut time),
                 Some(&mut sample),
             )
+            .inspect_err(|_err| {
+                // In a failing offline test retain the first HRESULT, even if
+                // hardware fallback or a later attempt replaces the error.
+                #[cfg(test)]
+                eprintln!(
+                    "ReadSample {_err:?} hardware={hardware} attempt={attempt} \
+                     video={:?} audio={:?}",
+                    streams.iter().find(|s| s.video).map(|s| (s.end, s.done)),
+                    streams.iter().find(|s| !s.video).map(|s| (s.end, s.done))
+                );
+            })
             .context("Read sample")?;
         let invalid = MF_SOURCE_READERF_ERROR.0 | MF_SOURCE_READERF_NATIVEMEDIATYPECHANGED.0;
         ensure!(
