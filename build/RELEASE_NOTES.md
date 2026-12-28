@@ -3,6 +3,8 @@
 - Stereo stays in both channels, even when a video starts with silence or one person speaking.
 - On Windows, Video Shrink asks for FFmpeg up front when the built-in encoder could put sound and picture out of sync.
 - If Video Shrink tries again, you see the attempt number. Sometimes the first copy fits and the app is trying to keep more detail.
+- On Windows, some videos stopped with an error or asked for FFmpeg because their sound ran slightly longer than the picture. They now work with the built-in encoder.
+- Cancelling while the graphics chip is working now stops cleanly. In rare cases it could crash the app.
 - If a clean copy fits your limit, Video Shrink keeps the original picture quality. Changing the file format can add a few kilobytes.
 
 ### Earlier quality measurements from v1.1.1
