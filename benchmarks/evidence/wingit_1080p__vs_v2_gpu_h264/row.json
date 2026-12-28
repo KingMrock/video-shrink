@@ -1,0 +1,58 @@
+{
+  "clip": "wingit_1080p",
+  "method": "vs_v2_gpu_h264",
+  "label": "VS GPU H.264",
+  "source_sha256": "73b19f4d445991d8adbe9ee348c78182c5ebc70b71ae5bee324255fd02572f3d",
+  "affinity": "0xf",
+  "host_cpu_before_pct": 29.761904761904766,
+  "calls": [
+    {
+      "cmd": [
+        "VideoShrink.exe",
+        "--bench",
+        "wingit_1080p.mp4",
+        "out.mp4",
+        "10000000",
+        "--codec",
+        "h264",
+        "--gpu"
+      ],
+      "rc": 0,
+      "wall_ns": 9799812600,
+      "seconds": 9.7998126,
+      "job_cpu_s": 6.28125,
+      "host_cpu_pct": 49.10951621477937,
+      "processes_created": 19
+    }
+  ],
+  "wall_ns": 9799812600,
+  "seconds": 9.7998126,
+  "host_cpu_during_pct": 49.10951621477937,
+  "wait_for_exit_s": 2.649999805726111e-05,
+  "output": {
+    "path": "out.mp4",
+    "sha256": "b02a4ee33557afdebd290f228584b81a3feed00147cfb8a4cdbe925261772d4e",
+    "bytes": 9528087,
+    "width": 1600,
+    "height": 900,
+    "fps": "24/1",
+    "video_codec": "h264",
+    "duration": 45.0,
+    "frames": "1080",
+    "start": "0.000000",
+    "audio_codec": "aac",
+    "audio_channels": 2,
+    "gps": false,
+    "comment": false
+  },
+  "bytes": 9528087,
+  "cap_pass": true,
+  "gps_leak": false,
+  "gps_stripped": true,
+  "audio": true,
+  "sample_fps": 4,
+  "model": "vmaf_v0.6.1",
+  "scored_frames": 180,
+  "vmaf": 97.26107818888887,
+  "p10_vmaf": 93.805535
+}

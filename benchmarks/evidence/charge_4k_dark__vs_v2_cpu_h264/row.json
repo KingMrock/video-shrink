@@ -1,0 +1,57 @@
+{
+  "clip": "charge_4k_dark",
+  "method": "vs_v2_cpu_h264",
+  "label": "VS CPU H.264",
+  "source_sha256": "84618c207dd633392023c5334a54fa153e6ffba811feefa7b2a91c4777732a31",
+  "affinity": "0xf",
+  "host_cpu_before_pct": 37.26190476190476,
+  "calls": [
+    {
+      "cmd": [
+        "VideoShrink.exe",
+        "--bench",
+        "charge_4k_dark.mp4",
+        "out.mp4",
+        "10000000",
+        "--codec",
+        "h264"
+      ],
+      "rc": 0,
+      "wall_ns": 53291616800,
+      "seconds": 53.2916168,
+      "job_cpu_s": 138.75,
+      "host_cpu_pct": 67.65489103879605,
+      "processes_created": 13
+    }
+  ],
+  "wall_ns": 53291616800,
+  "seconds": 53.2916168,
+  "host_cpu_during_pct": 67.65489103879605,
+  "wait_for_exit_s": 4.569999873638153e-05,
+  "output": {
+    "path": "out.mp4",
+    "sha256": "7f6e2b8b47495a0e99885f59136f57b7360d5227a21d33c581e1333119411652",
+    "bytes": 9753793,
+    "width": 1720,
+    "height": 720,
+    "fps": "24/1",
+    "video_codec": "h264",
+    "duration": 45.0,
+    "frames": "1080",
+    "start": "0.000000",
+    "audio_codec": "aac",
+    "audio_channels": 2,
+    "gps": false,
+    "comment": false
+  },
+  "bytes": 9753793,
+  "cap_pass": true,
+  "gps_leak": false,
+  "gps_stripped": true,
+  "audio": true,
+  "sample_fps": 4,
+  "model": "vmaf_v0.6.1",
+  "scored_frames": 180,
+  "vmaf": 87.35565764444445,
+  "p10_vmaf": 82.9089775
+}

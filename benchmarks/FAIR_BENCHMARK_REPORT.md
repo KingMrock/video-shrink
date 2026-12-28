@@ -1,5 +1,7 @@
 # ByteCapBench · Equal application thread defaults at 10,000,000 bytes
 
+**Historical results.** The Video Shrink rows measure the archived Windows executable from `a801bdd` with file version **2.0.0**. Its SHA-256 is `d78daebf0a85950a8158545fc5ddc0f34f7b2a963ed69a0a10b13069f6a5ae6e`. The separate 1.0.1 rows use a command-line adapter. These results predate the current download.
+
 **Stock FFmpeg NVENC was faster than Video Shrink GPU H.264 on 6/7 matched inputs. It took 40.9255476 s in total versus 68.5850755 s. It fit 6/7 files and retained GPS on 7/7.**
 
 **Across the four MP4s, CompressO GPU and Video Shrink H.264 were nearly tied on mean VMAF (91.394840 versus 91.386682).** Video Shrink H.265 averaged 91.485694. Total GPU times were 22.5905396 s for stock FFmpeg, 45.6317863 s for Video Shrink H.264, 52.4298167 s for H.265 and 102.920444 s for CompressO.
@@ -16,11 +18,11 @@ Video Shrink CPU H.264 took 208.6142627 s and averaged 91.380494 VMAF. HandBrake
 
 **62 outputs scored from 62 attempts.** 61 met the cap. 18 retained the GPS marker. 62 contained an audio stream. All timed launches used the same Windows CPU mask, `0x0F`, on NVIDIA GeForce RTX 3080 Ti, 621.01.
 
-[Compare speed, VMAF and cap compliance by input set](compare.html)
+[Compare speed, VMAF and cap compliance by input set](evidence/compare.html)
 
 ## Exact Commands Verified
 
-Checked **69 launches** across the recorded cells. **Zero application thread overrides**. Live checks covered 728 process records. Every sampled mask matched `0x0F`. A nested Windows Job Object applied the mask before startup. The table uses executable names and placeholders for paths and calculated rates. Each row in [results.json](results.json) includes the complete command, argument vector, working directory, timestamps, CPU samples and a reference to the exact environment.
+Checked **69 launches** across the recorded cells. **Zero application thread overrides**. Live checks covered 728 process records. Every sampled mask matched `0x0F`. A nested Windows Job Object applied the mask before startup. The table uses executable names and placeholders for paths and calculated rates. See the [published records](evidence/results.json) for the argument lists and timings.
 
 | Mode | Launch template |
 |---|---|
@@ -46,7 +48,7 @@ Both FFmpeg modes use `floor((80,000 / duration_s − 128) × 0.96)` kb/s for vi
 
 ## What was measured
 
-- ffmpeg version n9.1-7-gb19b76de55-20261130. HandBrakeCLI 1.12.0. CompressO 4.3.0. The archived `a801bdd` release executable identifies itself as **2.0.0**. The copy used here has SHA-256 `d78daebf0a85950a8158545fc5ddc0f34f7b2a963ed69a0a10b13069f6a5ae6e`. The brief called this build v1.1. The results apply to the pinned binary.
+- ffmpeg version n9.1-7-gb19b76de55-20261130. HandBrakeCLI 1.12.0. CompressO 4.3.0.
 - The v1 comparison uses the archived `v1-run.exe` command-line adapter. Its encoder modules match tag `v1.0.1` (`ef29144`). The desktop release has no bench entry point.
 - The archived MP4 names and hashes identify the public slices. Bunny and WING IT! differ in size from the estimates in the brief. The MOV is a shorter HEVC transcode. The WebM is an existing deterministic code render with Opus audio. All seven files exceed the cap.
 - One application at a time under `rs run --priority high --cpu 4 --gpu 2G --ram 5G`. The GPU group rotates the starting command across inputs. All tools inherited the same private profile and staged dependencies. The supervisor set OMP, MKL, OpenBLAS and NumExpr thread variables to 4. The CompressO app logged `cpuThreads=None` for 11 jobs. Its logged internal commands were checked separately.
@@ -93,65 +95,65 @@ Group totals include every scored output, including any oversize files. Compare 
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](charge_4k_dark__vs_v2_gpu_h264/row.json) | 17.5164861 | 9,109,183 | Pass | 88.94429142777777 | 83.6958165 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 55.36 → 65.31 |
-| [VS H.265](charge_4k_dark__vs_v2_gpu_hevc/row.json) | 7.7420729 | 9,080,075 | Pass | 87.58543641111112 | 81.7845985 | 180 | hevc 2580×1080 24/1 | aac 2ch | Gone | 34.47 → 50.11 |
-| [VS CPU x264](charge_4k_dark__vs_v2_cpu_h264/row.json) | 53.2916168 | 9,753,793 | Pass | 87.35565764444445 | 82.9089775 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 37.26 → 67.65 |
-| [VS CPU AV1](charge_4k_dark__vs_v2_cpu_av1/row.json) | 82.4232171 | 7,348,993 | Pass | 92.6866520611111 | 86.5008958 | 180 | av1 2580×1080 24/1 | aac 2ch | Gone | 42.07 → 49.67 |
-| [v1 GPU](charge_4k_dark__vs_v1_gpu/row.json) | 5.3879863 | 9,411,971 | Pass | 82.70364199444445 | 75.03929000000001 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 62.94 → 59.04 |
-| [CompressO GPU](charge_4k_dark__compresso_gpu/row.json) | 42.606718 | 8,593,905 | Pass | 86.95190596666667 | 77.4455327 | 180 | h264 2580×1080 24/1 | aac 2ch | Gone | 36.79 → 68.65 |
-| [CompressO CPU](charge_4k_dark__compresso_cpu/row.json) | 154.0730713 | 8,626,496 | Pass | 73.80141175555556 | 62.8157633 | 180 | h264 3438×1440 24/1 | aac 2ch | Gone | 56.68 → 71.64 |
-| [HB Social](charge_4k_dark__hb_social/row.json) | 36.5096001 | 7,200,948 | Pass | 80.53491742222222 | 72.2130128 | 180 | h264 960×540 24/1 | aac 2ch | Gone | 29.52 → 51.26 |
-| [HB manual](charge_4k_dark__hb_manual/row.json) | 146.2584436 | 9,454,181 | Pass | 67.88998378333334 | 59.2237017 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 42.87 → 55.63 |
-| [FF x264](charge_4k_dark__ffmpeg_2pass/row.json) | 83.0892856 | 9,747,479 | Pass | 68.53967540000001 | 59.9892202 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 27.02 → 50.26 |
-| [FF NVENC](charge_4k_dark__ffmpeg_nvenc/row.json) | 7.4797083 | 8,402,859 | Pass | 77.37816832222222 | 64.4139911 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 47.14 → 52.19 |
+| [VS H.264](evidence/charge_4k_dark__vs_v2_gpu_h264/row.json) | 17.5164861 | 9,109,183 | Pass | 88.94429142777777 | 83.6958165 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 55.36 → 65.31 |
+| [VS H.265](evidence/charge_4k_dark__vs_v2_gpu_hevc/row.json) | 7.7420729 | 9,080,075 | Pass | 87.58543641111112 | 81.7845985 | 180 | hevc 2580×1080 24/1 | aac 2ch | Gone | 34.47 → 50.11 |
+| [VS CPU x264](evidence/charge_4k_dark__vs_v2_cpu_h264/row.json) | 53.2916168 | 9,753,793 | Pass | 87.35565764444445 | 82.9089775 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 37.26 → 67.65 |
+| [VS CPU AV1](evidence/charge_4k_dark__vs_v2_cpu_av1/row.json) | 82.4232171 | 7,348,993 | Pass | 92.6866520611111 | 86.5008958 | 180 | av1 2580×1080 24/1 | aac 2ch | Gone | 42.07 → 49.67 |
+| [v1 GPU](evidence/charge_4k_dark__vs_v1_gpu/row.json) | 5.3879863 | 9,411,971 | Pass | 82.70364199444445 | 75.03929000000001 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 62.94 → 59.04 |
+| [CompressO GPU](evidence/charge_4k_dark__compresso_gpu/row.json) | 42.606718 | 8,593,905 | Pass | 86.95190596666667 | 77.4455327 | 180 | h264 2580×1080 24/1 | aac 2ch | Gone | 36.79 → 68.65 |
+| [CompressO CPU](evidence/charge_4k_dark__compresso_cpu/row.json) | 154.0730713 | 8,626,496 | Pass | 73.80141175555556 | 62.8157633 | 180 | h264 3438×1440 24/1 | aac 2ch | Gone | 56.68 → 71.64 |
+| [HB Social](evidence/charge_4k_dark__hb_social/row.json) | 36.5096001 | 7,200,948 | Pass | 80.53491742222222 | 72.2130128 | 180 | h264 960×540 24/1 | aac 2ch | Gone | 29.52 → 51.26 |
+| [HB manual](evidence/charge_4k_dark__hb_manual/row.json) | 146.2584436 | 9,454,181 | Pass | 67.88998378333334 | 59.2237017 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 42.87 → 55.63 |
+| [FF x264](evidence/charge_4k_dark__ffmpeg_2pass/row.json) | 83.0892856 | 9,747,479 | Pass | 68.53967540000001 | 59.9892202 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 27.02 → 50.26 |
+| [FF NVENC](evidence/charge_4k_dark__ffmpeg_nvenc/row.json) | 7.4797083 | 8,402,859 | Pass | 77.37816832222222 | 64.4139911 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 47.14 → 52.19 |
 
 ### Bunny
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](bbb_1080p60__vs_v2_gpu_h264/row.json) | 13.5769371 | 9,728,011 | Pass | 81.90420635000001 | 71.722418 | 240 | h264 1600×900 60/1 | aac 2ch | Gone | 25.89 → 37.91 |
-| [VS H.265](bbb_1080p60__vs_v2_gpu_hevc/row.json) | 29.7727518 | 9,761,271 | Pass | 84.0004272625 | 77.47814869999999 | 240 | hevc 1920×1080 60/1 | aac 2ch | Gone | 51.67 → 61.34 |
-| [VS CPU x264](bbb_1080p60__vs_v2_cpu_h264/row.json) | 74.1683064 | 9,924,259 | Pass | 83.7354449375 | 78.2312956 | 240 | h264 1600×900 60/1 | aac 2ch | Gone | 20.45 → 54.28 |
-| [VS CPU AV1](bbb_1080p60__vs_v2_cpu_av1/row.json) | 158.7548915 | 9,516,481 | Pass | 90.82798624583333 | 86.13055000000001 | 240 | av1 1920×1080 60/1 | aac 2ch | Gone | 62.50 → 64.25 |
-| [v1 GPU](bbb_1080p60__vs_v1_gpu/row.json) | 9.8457758 | 9,342,940 | Pass | 75.68181603333333 | 63.0451842 | 240 | h264 1920×1080 30/1 | aac 2ch | Gone | 55.24 → 54.60 |
-| [CompressO GPU](bbb_1080p60__compresso_gpu/row.json) | 32.4982928 | 9,816,126 | Pass | 84.56348821666667 | 74.66099899999999 | 240 | h264 1280×720 60/1 | aac 2ch | Gone | 74.29 → 70.12 |
-| [CompressO CPU](bbb_1080p60__compresso_cpu/row.json) | 104.0443702 | 9,433,439 | Pass | 85.20274390833333 | 76.4678337 | 240 | h264 1920×1080 60/1 | aac 2ch | Gone | 65.16 → 50.52 |
-| [HB Social](bbb_1080p60__hb_social/row.json) | 65.9967028 | 9,741,699 | Pass | 84.27619973333334 | 75.3771962 | 240 | h264 960×540 60/1 | aac 2ch | Gone | 42.23 → 69.12 |
-| [HB manual](bbb_1080p60__hb_manual/row.json) | 112.9435667 | 9,729,537 | Pass | 82.00246945833332 | 75.7710762 | 240 | h264 1920×1080 324180000/5402401 | aac 2ch | **Kept** | 45.71 → 40.16 |
-| [FF x264](bbb_1080p60__ffmpeg_2pass/row.json) | 89.3394934 | 9,875,714 | Pass | 85.31521755416667 | 79.67609060000001 | 240 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 47.38 → 59.57 |
-| [FF NVENC](bbb_1080p60__ffmpeg_nvenc/row.json) | 9.3781621 | 9,999,437 | Pass | 81.55421758333334 | 67.74921850000001 | 240 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 37.73 → 54.62 |
+| [VS H.264](evidence/bbb_1080p60__vs_v2_gpu_h264/row.json) | 13.5769371 | 9,728,011 | Pass | 81.90420635000001 | 71.722418 | 240 | h264 1600×900 60/1 | aac 2ch | Gone | 25.89 → 37.91 |
+| [VS H.265](evidence/bbb_1080p60__vs_v2_gpu_hevc/row.json) | 29.7727518 | 9,761,271 | Pass | 84.0004272625 | 77.47814869999999 | 240 | hevc 1920×1080 60/1 | aac 2ch | Gone | 51.67 → 61.34 |
+| [VS CPU x264](evidence/bbb_1080p60__vs_v2_cpu_h264/row.json) | 74.1683064 | 9,924,259 | Pass | 83.7354449375 | 78.2312956 | 240 | h264 1600×900 60/1 | aac 2ch | Gone | 20.45 → 54.28 |
+| [VS CPU AV1](evidence/bbb_1080p60__vs_v2_cpu_av1/row.json) | 158.7548915 | 9,516,481 | Pass | 90.82798624583333 | 86.13055000000001 | 240 | av1 1920×1080 60/1 | aac 2ch | Gone | 62.50 → 64.25 |
+| [v1 GPU](evidence/bbb_1080p60__vs_v1_gpu/row.json) | 9.8457758 | 9,342,940 | Pass | 75.68181603333333 | 63.0451842 | 240 | h264 1920×1080 30/1 | aac 2ch | Gone | 55.24 → 54.60 |
+| [CompressO GPU](evidence/bbb_1080p60__compresso_gpu/row.json) | 32.4982928 | 9,816,126 | Pass | 84.56348821666667 | 74.66099899999999 | 240 | h264 1280×720 60/1 | aac 2ch | Gone | 74.29 → 70.12 |
+| [CompressO CPU](evidence/bbb_1080p60__compresso_cpu/row.json) | 104.0443702 | 9,433,439 | Pass | 85.20274390833333 | 76.4678337 | 240 | h264 1920×1080 60/1 | aac 2ch | Gone | 65.16 → 50.52 |
+| [HB Social](evidence/bbb_1080p60__hb_social/row.json) | 65.9967028 | 9,741,699 | Pass | 84.27619973333334 | 75.3771962 | 240 | h264 960×540 60/1 | aac 2ch | Gone | 42.23 → 69.12 |
+| [HB manual](evidence/bbb_1080p60__hb_manual/row.json) | 112.9435667 | 9,729,537 | Pass | 82.00246945833332 | 75.7710762 | 240 | h264 1920×1080 324180000/5402401 | aac 2ch | **Kept** | 45.71 → 40.16 |
+| [FF x264](evidence/bbb_1080p60__ffmpeg_2pass/row.json) | 89.3394934 | 9,875,714 | Pass | 85.31521755416667 | 79.67609060000001 | 240 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 47.38 → 59.57 |
+| [FF NVENC](evidence/bbb_1080p60__ffmpeg_nvenc/row.json) | 9.3781621 | 9,999,437 | Pass | 81.55421758333334 | 67.74921850000001 | 240 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 37.73 → 54.62 |
 
 ### Tears
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](tos_liveaction_1080p__vs_v2_gpu_h264/row.json) | 4.7385505 | 8,218,100 | Pass | 97.43715018125 | 93.9349867 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 19.76 → 36.25 |
-| [VS H.265](tos_liveaction_1080p__vs_v2_gpu_hevc/row.json) | 4.1746137 | 8,231,865 | Pass | 97.0148472875 | 92.68000180000001 | 160 | hevc 1920×800 24/1 | aac 2ch | Gone | 24.17 → 36.24 |
-| [VS CPU x264](tos_liveaction_1080p__vs_v2_cpu_h264/row.json) | 34.5378184 | 9,660,418 | Pass | 97.62477085 | 94.4957984 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 47.62 → 66.39 |
-| [VS CPU AV1](tos_liveaction_1080p__vs_v2_cpu_av1/row.json) | 28.8751986 | 6,506,587 | Pass | 97.1841742 | 91.6619278 | 160 | av1 1920×800 24/1 | aac 2ch | Gone | 30.83 → 45.59 |
-| [v1 GPU](tos_liveaction_1080p__vs_v1_gpu/row.json) | 4.0560045 | 8,335,613 | Pass | 96.3088317125 | 92.26274240000001 | 160 | h264 1728×720 24/1 | aac 2ch | Gone | 19.29 → 40.05 |
-| [CompressO GPU](tos_liveaction_1080p__compresso_gpu/row.json) | 10.6275769 | 7,309,572 | Pass | 96.7697300375 | 92.6879607 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 63.29 → 48.36 |
-| [CompressO CPU](tos_liveaction_1080p__compresso_cpu/row.json) | 33.3800285 | 3,808,975 | Pass | 90.745806875 | 82.2838719 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 28.42 → 49.80 |
-| [HB Social](tos_liveaction_1080p__hb_social/row.json) | 26.0579456 | 6,362,794 | Pass | 94.3520127875 | 87.7813596 | 160 | h264 960×540 24/1 | aac 2ch | Gone | 43.33 → 70.95 |
-| [HB manual](tos_liveaction_1080p__hb_manual/row.json) | 49.4805339 | 9,383,409 | Pass | 96.68915493749999 | 92.6405866 | 160 | h264 1920×800 24/1 | aac 2ch | **Kept** | 30.24 → 50.76 |
-| [FF x264](tos_liveaction_1080p__ffmpeg_2pass/row.json) | 32.0818696 | 9,474,546 | Pass | 96.62253046250001 | 92.27579730000001 | 160 | h264 1920×800 24/1 | aac 2ch | **Kept** | 46.06 → 58.74 |
-| [FF NVENC](tos_liveaction_1080p__ffmpeg_nvenc/row.json) | 2.673934 | 8,308,335 | Pass | 97.66885945 | 94.3205979 | 160 | h264 1920×800 24/1 | aac 2ch | **Kept** | 23.69 → 50.07 |
+| [VS H.264](evidence/tos_liveaction_1080p__vs_v2_gpu_h264/row.json) | 4.7385505 | 8,218,100 | Pass | 97.43715018125 | 93.9349867 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 19.76 → 36.25 |
+| [VS H.265](evidence/tos_liveaction_1080p__vs_v2_gpu_hevc/row.json) | 4.1746137 | 8,231,865 | Pass | 97.0148472875 | 92.68000180000001 | 160 | hevc 1920×800 24/1 | aac 2ch | Gone | 24.17 → 36.24 |
+| [VS CPU x264](evidence/tos_liveaction_1080p__vs_v2_cpu_h264/row.json) | 34.5378184 | 9,660,418 | Pass | 97.62477085 | 94.4957984 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 47.62 → 66.39 |
+| [VS CPU AV1](evidence/tos_liveaction_1080p__vs_v2_cpu_av1/row.json) | 28.8751986 | 6,506,587 | Pass | 97.1841742 | 91.6619278 | 160 | av1 1920×800 24/1 | aac 2ch | Gone | 30.83 → 45.59 |
+| [v1 GPU](evidence/tos_liveaction_1080p__vs_v1_gpu/row.json) | 4.0560045 | 8,335,613 | Pass | 96.3088317125 | 92.26274240000001 | 160 | h264 1728×720 24/1 | aac 2ch | Gone | 19.29 → 40.05 |
+| [CompressO GPU](evidence/tos_liveaction_1080p__compresso_gpu/row.json) | 10.6275769 | 7,309,572 | Pass | 96.7697300375 | 92.6879607 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 63.29 → 48.36 |
+| [CompressO CPU](evidence/tos_liveaction_1080p__compresso_cpu/row.json) | 33.3800285 | 3,808,975 | Pass | 90.745806875 | 82.2838719 | 160 | h264 1920×800 24/1 | aac 2ch | Gone | 28.42 → 49.80 |
+| [HB Social](evidence/tos_liveaction_1080p__hb_social/row.json) | 26.0579456 | 6,362,794 | Pass | 94.3520127875 | 87.7813596 | 160 | h264 960×540 24/1 | aac 2ch | Gone | 43.33 → 70.95 |
+| [HB manual](evidence/tos_liveaction_1080p__hb_manual/row.json) | 49.4805339 | 9,383,409 | Pass | 96.68915493749999 | 92.6405866 | 160 | h264 1920×800 24/1 | aac 2ch | **Kept** | 30.24 → 50.76 |
+| [FF x264](evidence/tos_liveaction_1080p__ffmpeg_2pass/row.json) | 32.0818696 | 9,474,546 | Pass | 96.62253046250001 | 92.27579730000001 | 160 | h264 1920×800 24/1 | aac 2ch | **Kept** | 46.06 → 58.74 |
+| [FF NVENC](evidence/tos_liveaction_1080p__ffmpeg_nvenc/row.json) | 2.673934 | 8,308,335 | Pass | 97.66885945 | 94.3205979 | 160 | h264 1920×800 24/1 | aac 2ch | **Kept** | 23.69 → 50.07 |
 
 ### WING IT!
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](wingit_1080p__vs_v2_gpu_h264/row.json) | 9.7998126 | 9,528,087 | Pass | 97.26107818888887 | 93.805535 | 180 | h264 1600×900 24/1 | aac 2ch | Gone | 29.76 → 49.11 |
-| [VS H.265](wingit_1080p__vs_v2_gpu_hevc/row.json) | 10.7403783 | 9,537,624 | Pass | 97.34206596666667 | 93.6718769 | 180 | hevc 1920×1080 24/1 | aac 2ch | Gone | 49.17 → 50.49 |
-| [VS CPU x264](wingit_1080p__vs_v2_cpu_h264/row.json) | 46.6165211 | 9,799,949 | Pass | 96.80610135555555 | 92.89953870000001 | 180 | h264 1600×900 24/1 | aac 2ch | Gone | 63.10 → 78.47 |
-| [VS CPU AV1](wingit_1080p__vs_v2_cpu_av1/row.json) | 64.8115762 | 7,614,711 | Pass | 97.93751838333333 | 94.62805100000001 | 180 | av1 1920×1080 24/1 | aac 2ch | Gone | 41.67 → 67.00 |
-| [v1 GPU](wingit_1080p__vs_v1_gpu/row.json) | 31.4258155 | 9,797,242 | Pass | 95.9603578 | 91.85156810000001 | 180 | h264 1280×720 24/1 | aac 2ch | Gone | 52.98 → 59.77 |
-| [CompressO GPU](wingit_1080p__compresso_gpu/row.json) | 17.1878563 | 9,598,971 | Pass | 97.29423573333334 | 93.612426 | 180 | h264 1920×1080 24/1 | aac 2ch | Gone | 38.57 → 70.52 |
-| [CompressO CPU](wingit_1080p__compresso_cpu/row.json) | 46.6510796 | 6,594,000 | Pass | 92.79226581111111 | 86.7902344 | 180 | h264 1920×1080 24/1 | aac 2ch | Gone | 48.57 → 57.30 |
-| [HB Social](wingit_1080p__hb_social/row.json) | 24.6931017 | 7,216,574 | Pass | 94.35696380555557 | 89.6075836 | 180 | h264 960×540 24/1 | aac 2ch | Gone | 36.79 → 57.72 |
-| [HB manual](wingit_1080p__hb_manual/row.json) | 65.3438132 | 9,643,900 | Pass | 96.41802083888889 | 92.4084954 | 180 | h264 1920×1080 24/1 | aac 2ch | **Kept** | 18.92 → 56.30 |
-| [FF x264](wingit_1080p__ffmpeg_2pass/row.json) | 54.050598 | 9,707,329 | Pass | 96.26310499444443 | 92.10563660000001 | 180 | h264 1920×1080 24/1 | aac 2ch | **Kept** | 44.17 → 77.74 |
-| [FF NVENC](wingit_1080p__ffmpeg_nvenc/row.json) | 3.0587352 | 11,130,248 | **Over by 1,130,248 B** | 98.30072755555555 | 95.08586890000001 | 180 | h264 1920×1080 24/1 | aac 2ch | **Kept** | 53.10 → 52.38 |
+| [VS H.264](evidence/wingit_1080p__vs_v2_gpu_h264/row.json) | 9.7998126 | 9,528,087 | Pass | 97.26107818888887 | 93.805535 | 180 | h264 1600×900 24/1 | aac 2ch | Gone | 29.76 → 49.11 |
+| [VS H.265](evidence/wingit_1080p__vs_v2_gpu_hevc/row.json) | 10.7403783 | 9,537,624 | Pass | 97.34206596666667 | 93.6718769 | 180 | hevc 1920×1080 24/1 | aac 2ch | Gone | 49.17 → 50.49 |
+| [VS CPU x264](evidence/wingit_1080p__vs_v2_cpu_h264/row.json) | 46.6165211 | 9,799,949 | Pass | 96.80610135555555 | 92.89953870000001 | 180 | h264 1600×900 24/1 | aac 2ch | Gone | 63.10 → 78.47 |
+| [VS CPU AV1](evidence/wingit_1080p__vs_v2_cpu_av1/row.json) | 64.8115762 | 7,614,711 | Pass | 97.93751838333333 | 94.62805100000001 | 180 | av1 1920×1080 24/1 | aac 2ch | Gone | 41.67 → 67.00 |
+| [v1 GPU](evidence/wingit_1080p__vs_v1_gpu/row.json) | 31.4258155 | 9,797,242 | Pass | 95.9603578 | 91.85156810000001 | 180 | h264 1280×720 24/1 | aac 2ch | Gone | 52.98 → 59.77 |
+| [CompressO GPU](evidence/wingit_1080p__compresso_gpu/row.json) | 17.1878563 | 9,598,971 | Pass | 97.29423573333334 | 93.612426 | 180 | h264 1920×1080 24/1 | aac 2ch | Gone | 38.57 → 70.52 |
+| [CompressO CPU](evidence/wingit_1080p__compresso_cpu/row.json) | 46.6510796 | 6,594,000 | Pass | 92.79226581111111 | 86.7902344 | 180 | h264 1920×1080 24/1 | aac 2ch | Gone | 48.57 → 57.30 |
+| [HB Social](evidence/wingit_1080p__hb_social/row.json) | 24.6931017 | 7,216,574 | Pass | 94.35696380555557 | 89.6075836 | 180 | h264 960×540 24/1 | aac 2ch | Gone | 36.79 → 57.72 |
+| [HB manual](evidence/wingit_1080p__hb_manual/row.json) | 65.3438132 | 9,643,900 | Pass | 96.41802083888889 | 92.4084954 | 180 | h264 1920×1080 24/1 | aac 2ch | **Kept** | 18.92 → 56.30 |
+| [FF x264](evidence/wingit_1080p__ffmpeg_2pass/row.json) | 54.050598 | 9,707,329 | Pass | 96.26310499444443 | 92.10563660000001 | 180 | h264 1920×1080 24/1 | aac 2ch | **Kept** | 44.17 → 77.74 |
+| [FF NVENC](evidence/wingit_1080p__ffmpeg_nvenc/row.json) | 3.0587352 | 11,130,248 | **Over by 1,130,248 B** | 98.30072755555555 | 95.08586890000001 | 180 | h264 1920×1080 24/1 | aac 2ch | **Kept** | 53.10 → 52.38 |
 
 ## Part B · MKV, MOV and WebM
 
@@ -170,34 +172,34 @@ Group totals include every scored output, including any oversize files. Compare 
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](mkv__vs_v2_gpu_h264/row.json) | 5.3676038 | 9,104,235 | Pass | 88.93592045555556 | 83.6958165 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 58.80 → 45.63 |
-| [VS H.265](mkv__vs_v2_gpu_hevc/row.json) | 7.3958014 | 9,064,557 | Pass | 87.60482203333333 | 81.6502607 | 180 | hevc 2580×1080 24/1 | aac 2ch | Gone | 25.95 → 21.51 |
-| [CompressO GPU](mkv__compresso_gpu/row.json) | 46.5716844 | 8,596,040 | Pass | 86.9510932888889 | 77.4455327 | 180 | h264 2580×1080 24/1 | aac 2ch | Gone | 71.94 → 68.38 |
-| [HB Social](mkv__hb_social/row.json) | 42.3965787 | 7,199,064 | Pass | 80.55398741666667 | 72.1038494 | 180 | h264 960×540 24/1 | aac 2ch | Gone | 42.50 → 61.44 |
-| [FF x264](mkv__ffmpeg_2pass/row.json) | 94.4130709 | 9,744,176 | Pass | 68.38416724444444 | 59.9369322 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 58.13 → 58.73 |
-| [FF NVENC](mkv__ffmpeg_nvenc/row.json) | 7.7287638 | 8,402,908 | Pass | 77.37816832222222 | 64.4139911 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 58.24 → 63.89 |
+| [VS H.264](evidence/mkv__vs_v2_gpu_h264/row.json) | 5.3676038 | 9,104,235 | Pass | 88.93592045555556 | 83.6958165 | 180 | h264 1720×720 24/1 | aac 2ch | Gone | 58.80 → 45.63 |
+| [VS H.265](evidence/mkv__vs_v2_gpu_hevc/row.json) | 7.3958014 | 9,064,557 | Pass | 87.60482203333333 | 81.6502607 | 180 | hevc 2580×1080 24/1 | aac 2ch | Gone | 25.95 → 21.51 |
+| [CompressO GPU](evidence/mkv__compresso_gpu/row.json) | 46.5716844 | 8,596,040 | Pass | 86.9510932888889 | 77.4455327 | 180 | h264 2580×1080 24/1 | aac 2ch | Gone | 71.94 → 68.38 |
+| [HB Social](evidence/mkv__hb_social/row.json) | 42.3965787 | 7,199,064 | Pass | 80.55398741666667 | 72.1038494 | 180 | h264 960×540 24/1 | aac 2ch | Gone | 42.50 → 61.44 |
+| [FF x264](evidence/mkv__ffmpeg_2pass/row.json) | 94.4130709 | 9,744,176 | Pass | 68.38416724444444 | 59.9369322 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 58.13 → 58.73 |
+| [FF NVENC](evidence/mkv__ffmpeg_nvenc/row.json) | 7.7287638 | 8,402,908 | Pass | 77.37816832222222 | 64.4139911 | 180 | h264 3840×1608 24/1 | aac 2ch | **Kept** | 58.24 → 63.89 |
 
 ### Bunny MOV
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](mov__vs_v2_gpu_h264/row.json) | 12.2839393 | 9,063,202 | Pass | 87.90758608125 | 81.214715 | 160 | h264 1280×720 60/1 | aac 2ch | Gone | 15.75 → 32.10 |
-| [VS H.265](mov__vs_v2_gpu_hevc/row.json) | 10.2890141 | 9,501,380 | Pass | 89.01995759375 | 84.3235024 | 160 | hevc 1280×720 60/1 | aac 2ch | Gone | 40.60 → 30.67 |
-| [CompressO GPU](mov__compresso_gpu/row.json) | 21.8241907 | 9,878,974 | Pass | 91.27236071875 | 85.10778950000001 | 160 | h264 1280×720 60/1 | aac 2ch | Gone | 12.49 → 41.42 |
-| [HB Social](mov__hb_social/row.json) | 37.0183821 | 6,502,202 | Pass | 84.4895365375 | 79.12401899999999 | 160 | h264 960×540 60/1 | aac 2ch | Gone | 18.57 → 46.51 |
-| [FF x264](mov__ffmpeg_2pass/row.json) | 56.8869991 | 9,728,607 | Pass | 92.35741900000001 | 87.5744876 | 160 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 28.79 → 50.61 |
-| [FF NVENC](mov__ffmpeg_nvenc/row.json) | 5.9140157 | 9,397,904 | Pass | 89.08638906249999 | 79.3361175 | 160 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 10.74 → 26.73 |
+| [VS H.264](evidence/mov__vs_v2_gpu_h264/row.json) | 12.2839393 | 9,063,202 | Pass | 87.90758608125 | 81.214715 | 160 | h264 1280×720 60/1 | aac 2ch | Gone | 15.75 → 32.10 |
+| [VS H.265](evidence/mov__vs_v2_gpu_hevc/row.json) | 10.2890141 | 9,501,380 | Pass | 89.01995759375 | 84.3235024 | 160 | hevc 1280×720 60/1 | aac 2ch | Gone | 40.60 → 30.67 |
+| [CompressO GPU](evidence/mov__compresso_gpu/row.json) | 21.8241907 | 9,878,974 | Pass | 91.27236071875 | 85.10778950000001 | 160 | h264 1280×720 60/1 | aac 2ch | Gone | 12.49 → 41.42 |
+| [HB Social](evidence/mov__hb_social/row.json) | 37.0183821 | 6,502,202 | Pass | 84.4895365375 | 79.12401899999999 | 160 | h264 960×540 60/1 | aac 2ch | Gone | 18.57 → 46.51 |
+| [FF x264](evidence/mov__ffmpeg_2pass/row.json) | 56.8869991 | 9,728,607 | Pass | 92.35741900000001 | 87.5744876 | 160 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 28.79 → 50.61 |
+| [FF NVENC](evidence/mov__ffmpeg_nvenc/row.json) | 5.9140157 | 9,397,904 | Pass | 89.08638906249999 | 79.3361175 | 160 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 10.74 → 26.73 |
 
 ### UI WebM
 
 | Mode | Wall s | Bytes | Cap | Mean VMAF | p10 | Samples | Video | Audio | GPS | CPU % before → during |
 |---|---:|---:|---|---:|---:|---:|---|---|---|---:|
-| [VS H.264](webm__vs_v2_gpu_h264/row.json) | 5.3017461 | 5,242,074 | Pass | 74.82935403333333 | 73.2213494 | 300 | h264 1280×720 60/1 | aac 1ch | Gone | 46.90 → 33.89 |
-| [VS H.265](webm__vs_v2_gpu_hevc/row.json) | 7.7614191 | 4,711,743 | Pass | 91.9644331 | 90.1334681 | 300 | hevc 1920×1080 60/1 | aac 1ch | Gone | 25.60 → 28.49 |
-| [CompressO GPU](webm__compresso_gpu/row.json) | 14.6475452 | 2,406,982 | Pass | 97.56650134333333 | 96.4724812 | 300 | h264 1920×1080 60/1 | aac 2ch | Gone | 29.15 → 41.95 |
-| [HB Social](webm__hb_social/row.json) | 12.5929145 | 4,622,690 | Pass | 0.0 | 0.0 | 300 | h264 960×540 60/1 | aac 2ch | Gone | 15.56 → 32.50 |
-| [FF x264](webm__ffmpeg_2pass/row.json) | 20.7970776 | 8,563,700 | Pass | 98.32228063 | 97.4255654 | 300 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 23.13 → 45.61 |
-| [FF NVENC](webm__ffmpeg_nvenc/row.json) | 4.6922285 | 4,841,503 | Pass | 98.02411458333333 | 97.2188338 | 300 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 17.06 → 33.00 |
+| [VS H.264](evidence/webm__vs_v2_gpu_h264/row.json) | 5.3017461 | 5,242,074 | Pass | 74.82935403333333 | 73.2213494 | 300 | h264 1280×720 60/1 | aac 1ch | Gone | 46.90 → 33.89 |
+| [VS H.265](evidence/webm__vs_v2_gpu_hevc/row.json) | 7.7614191 | 4,711,743 | Pass | 91.9644331 | 90.1334681 | 300 | hevc 1920×1080 60/1 | aac 1ch | Gone | 25.60 → 28.49 |
+| [CompressO GPU](evidence/webm__compresso_gpu/row.json) | 14.6475452 | 2,406,982 | Pass | 97.56650134333333 | 96.4724812 | 300 | h264 1920×1080 60/1 | aac 2ch | Gone | 29.15 → 41.95 |
+| [HB Social](evidence/webm__hb_social/row.json) | 12.5929145 | 4,622,690 | Pass | 0.0 | 0.0 | 300 | h264 960×540 60/1 | aac 2ch | Gone | 15.56 → 32.50 |
+| [FF x264](evidence/webm__ffmpeg_2pass/row.json) | 20.7970776 | 8,563,700 | Pass | 98.32228063 | 97.4255654 | 300 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 23.13 → 45.61 |
+| [FF NVENC](evidence/webm__ffmpeg_nvenc/row.json) | 4.6922285 | 4,841,503 | Pass | 98.02411458333333 | 97.2188338 | 300 | h264 1920×1080 60/1 | aac 2ch | **Kept** | 17.06 → 33.00 |
 
 ## Results above the Video Shrink GPU H.264 default
 
@@ -325,9 +327,13 @@ The comparison uses identical input hashes and matching recipes after normalizin
 
 ## Evidence and reproduction
 
-The source records are [MP4 history](../work_public_rc3/master_shootout.json) and [non-MP4 history](../multiformat_diverse/results.json). Command logs, per-frame VMAF JSON, ffprobe logs and outputs sit beside each linked row. The complete environment, release hashes, prior file hashes and launch order are in [results.json](results.json).
+### Published evidence
 
-Run from the original QA directory with Python 3.11 x64, the archived inputs, local application packages and the resource supervisor installed. The first command audits the saved files. The second runs the full 62-cell matrix in a new dated folder. Keep `fair_report.py` and `fair_windows.py` beside the runner.
+The [results](evidence/results.json) include all 62 rows, the original summaries, 55 historical comparisons and the archived file hashes. Each table links to the corresponding row. The interactive chart is unchanged. The two older study archives contain private run data, so their links have been removed. The public extract excludes videos, binaries, raw logs, per-frame scores and probe dumps.
+
+The JSON files use UTF-8 and new indentation. We shortened input, output and command paths to filenames and removed source working paths. We replaced the session record with its SHA-256 map keyed by filename. We omitted the CompressO application logs, lease and environment references, start and finish timestamps, and raw program responses. For each launch we kept the argument list, exit code, elapsed nanoseconds and seconds, job CPU time, mean host CPU usage and process count. This omits the duplicate command string, working directory, process IDs and details, absolute clock readings, log filenames and individual CPU samples. All reported measurements retain their original values.
+
+The commands below require the original private run directory, including its environment records. They cannot verify the public extract alone. Run from the original QA directory with Python 3.11 x64, the archived inputs, local application packages and the resource supervisor installed. The first command audits the saved files. The second runs the full 62-cell matrix in a new dated folder. Keep `fair_report.py` and `fair_windows.py` beside the runner.
 
 ```powershell
 py -3.11 -B run_bytecapbench_fair.py --verify

@@ -1,0 +1,58 @@
+{
+  "clip": "mov",
+  "method": "compresso_gpu",
+  "label": "CompressO GPU",
+  "source_sha256": "6409931f38d7e0e52cf4d1a2542b312d20df5425effb7db3f10977e8161bf811",
+  "affinity": "0xf",
+  "host_cpu_before_pct": 12.485136741973847,
+  "calls": [
+    {
+      "cmd": [
+        "compresso-cli.exe",
+        "bbb_1080p60.mov",
+        "contract.json",
+        "out.mp4",
+        "--hardware-acceleration=1",
+        "--reach-target-sizes-without-acceleration=0",
+        "--skip-larger-outputs=0",
+        "--json"
+      ],
+      "rc": 0,
+      "wall_ns": 21824190700,
+      "seconds": 21.8241907,
+      "job_cpu_s": 73.96875,
+      "host_cpu_pct": 41.420559632480156,
+      "processes_created": 80
+    }
+  ],
+  "wall_ns": 21824190700,
+  "seconds": 21.8241907,
+  "host_cpu_during_pct": 41.420559632480156,
+  "wait_for_exit_s": 2.3077320999873336,
+  "output": {
+    "path": "out.mp4",
+    "sha256": "8ce6a0a4578ce285ea65188dd32f2dcf3430aeed142fc9131db2458875a39705",
+    "bytes": 9878974,
+    "width": 1280,
+    "height": 720,
+    "fps": "60/1",
+    "video_codec": "h264",
+    "duration": 40.0,
+    "frames": "2400",
+    "start": "0.000000",
+    "audio_codec": "aac",
+    "audio_channels": 2,
+    "gps": false,
+    "comment": false
+  },
+  "bytes": 9878974,
+  "cap_pass": true,
+  "gps_leak": false,
+  "gps_stripped": true,
+  "audio": true,
+  "sample_fps": 4,
+  "model": "vmaf_v0.6.1",
+  "scored_frames": 160,
+  "vmaf": 91.27236071875,
+  "p10_vmaf": 85.10778950000001
+}

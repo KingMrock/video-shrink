@@ -1,0 +1,57 @@
+{
+  "clip": "bbb_1080p60",
+  "method": "hb_social",
+  "label": "HandBrake Social",
+  "source_sha256": "dae112fb57d159bea287d31b2588019926de00bf87b605588a494b1ef16048e2",
+  "affinity": "0xf",
+  "host_cpu_before_pct": 42.23013048635824,
+  "calls": [
+    {
+      "cmd": [
+        "HandBrakeCLI.exe",
+        "-i",
+        "bbb_1080p60.mp4",
+        "-o",
+        "out.mp4",
+        "-Z",
+        "Social 10 MB 1 Minute 540p60"
+      ],
+      "rc": 0,
+      "wall_ns": 65996702800,
+      "seconds": 65.9967028,
+      "job_cpu_s": 179.390625,
+      "host_cpu_pct": 69.11991003787878,
+      "processes_created": 2
+    }
+  ],
+  "wall_ns": 65996702800,
+  "seconds": 65.9967028,
+  "host_cpu_during_pct": 69.11991003787878,
+  "wait_for_exit_s": 1.780001912266016e-05,
+  "output": {
+    "path": "out.mp4",
+    "sha256": "cd972444d695b9d837899b8c6825b8868c7dc68fcd51b636d064a33cabe960e0",
+    "bytes": 9741699,
+    "width": 960,
+    "height": 540,
+    "fps": "60/1",
+    "video_codec": "h264",
+    "duration": 60.033333,
+    "frames": "3602",
+    "start": "0.000000",
+    "audio_codec": "aac",
+    "audio_channels": 2,
+    "gps": false,
+    "comment": false
+  },
+  "bytes": 9741699,
+  "cap_pass": true,
+  "gps_leak": false,
+  "gps_stripped": true,
+  "audio": true,
+  "sample_fps": 4,
+  "model": "vmaf_v0.6.1",
+  "scored_frames": 240,
+  "vmaf": 84.27619973333334,
+  "p10_vmaf": 75.3771962
+}

@@ -1,0 +1,57 @@
+{
+  "clip": "bbb_1080p60",
+  "method": "vs_v1_gpu",
+  "label": "VS 1.0.1 GPU adapter",
+  "source_sha256": "dae112fb57d159bea287d31b2588019926de00bf87b605588a494b1ef16048e2",
+  "affinity": "0xf",
+  "host_cpu_before_pct": 55.23809523809524,
+  "calls": [
+    {
+      "cmd": [
+        "v1-run.exe",
+        "ffmpeg.exe",
+        "ffprobe.exe",
+        "bbb_1080p60.mp4",
+        "10000000",
+        "out.mp4",
+        "gpu"
+      ],
+      "rc": 0,
+      "wall_ns": 9845775800,
+      "seconds": 9.8457758,
+      "job_cpu_s": 6.3125,
+      "host_cpu_pct": 54.59656084656085,
+      "processes_created": 10
+    }
+  ],
+  "wall_ns": 9845775800,
+  "seconds": 9.8457758,
+  "host_cpu_during_pct": 54.59656084656085,
+  "wait_for_exit_s": 2.2299995180219412e-05,
+  "output": {
+    "path": "out.mp4",
+    "sha256": "c079bf3ffa28323933d0f0ab50dddbd59be75e4bb5f2a1d60f796883059eb8f7",
+    "bytes": 9342940,
+    "width": 1920,
+    "height": 1080,
+    "fps": "30/1",
+    "video_codec": "h264",
+    "duration": 60.033333,
+    "frames": "1801",
+    "start": "0.000000",
+    "audio_codec": "aac",
+    "audio_channels": 2,
+    "gps": false,
+    "comment": false
+  },
+  "bytes": 9342940,
+  "cap_pass": true,
+  "gps_leak": false,
+  "gps_stripped": true,
+  "audio": true,
+  "sample_fps": 4,
+  "model": "vmaf_v0.6.1",
+  "scored_frames": 240,
+  "vmaf": 75.68181603333333,
+  "p10_vmaf": 63.0451842
+}

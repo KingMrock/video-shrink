@@ -24,13 +24,13 @@ The example on the website comes from this test. The v1.1.1 app shrank three of 
 
 These are single runs on a busy, shared PC limited to four processor threads, so times will vary. Picture quality was not scored in this test. Everything below uses the 10 MB limit.
 
-## Earlier v1.1 comparison
+## Archived comparison
 
-The following tables and chart retain the original scores. The full comparison across tools has not been rerun with the scoring correction. Avoid comparing those numbers directly with the new A/B scores.
+The following tables and chart retain the original scores. The historical label “v1.1” refers to the pinned development build at `a801bdd` with file version **2.0.0**. The full comparison across tools predates the scoring correction and the current download. Avoid comparing those numbers directly with the new A/B scores.
 
 Every tool is run under **identical Windows kernel CPU affinity (`0x0F`, 4 logical cores)** via a nested Job Object, with **zero per-tool thread overrides** across all 69 launches and **12,200 full-reference `libvmaf v0.6.1` samples** scored on the native source display grid.
 
-- **Full 62-cell fair report (every command, SHA-256, cap check, GPS check, CPU load trace):** [FAIR_BENCHMARK_REPORT.md](FAIR_BENCHMARK_REPORT.md)
+- [Full 62-cell fair report](FAIR_BENCHMARK_REPORT.md) with command arguments, hashes, cap checks, GPS checks and average CPU load.
 - **Honest Day-0 Windows native (`mf.rs` / `mp4.rs`) audit (separate from CUDA):** [NATIVE_FALLBACK_AUDIT.md](NATIVE_FALLBACK_AUDIT.md)
 - **Pareto frontier chart (4 public MP4s + 4-format honest strip):** [BYTECAPBENCH_PARETO_X.png](BYTECAPBENCH_PARETO_X.png)
 - **1:1 zoomed crop strip (Charge 4K dark action, `t=18.9 s`):** [charge_4k_dark_crop.png](charge_4k_dark_crop.png)

@@ -1,0 +1,58 @@
+{
+  "clip": "mkv",
+  "method": "vs_v2_gpu_hevc",
+  "label": "VS GPU H.265",
+  "source_sha256": "8fea8d98f058ad6438172bed3bc5df2a1d2f455c4d7584d87efc9d30ea02165a",
+  "affinity": "0xf",
+  "host_cpu_before_pct": 25.95238095238095,
+  "calls": [
+    {
+      "cmd": [
+        "VideoShrink.exe",
+        "--bench",
+        "charge_4k_dark.mkv",
+        "out.mp4",
+        "10000000",
+        "--codec",
+        "h265",
+        "--gpu"
+      ],
+      "rc": 0,
+      "wall_ns": 7395801400,
+      "seconds": 7.3958014,
+      "job_cpu_s": 3.6875,
+      "host_cpu_pct": 21.50518726921048,
+      "processes_created": 15
+    }
+  ],
+  "wall_ns": 7395801400,
+  "seconds": 7.3958014,
+  "host_cpu_during_pct": 21.50518726921048,
+  "wait_for_exit_s": 1.7300015315413475e-05,
+  "output": {
+    "path": "out.mp4",
+    "sha256": "6cc98a863bd9dccc73c14bebd1adeeff818072b31499d23cff34eced23e9f7ae",
+    "bytes": 9064557,
+    "width": 2580,
+    "height": 1080,
+    "fps": "24/1",
+    "video_codec": "hevc",
+    "duration": 45.0,
+    "frames": "1080",
+    "start": "0.000000",
+    "audio_codec": "aac",
+    "audio_channels": 2,
+    "gps": false,
+    "comment": false
+  },
+  "bytes": 9064557,
+  "cap_pass": true,
+  "gps_leak": false,
+  "gps_stripped": true,
+  "audio": true,
+  "sample_fps": 4,
+  "model": "vmaf_v0.6.1",
+  "scored_frames": 180,
+  "vmaf": 87.60482203333333,
+  "p10_vmaf": 81.6502607
+}

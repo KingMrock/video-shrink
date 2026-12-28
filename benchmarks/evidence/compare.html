@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ByteCapBench · Paired results</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,CanvasText);font:13px/1.45 var(--font-sans,system-ui);font-variant-numeric:tabular-nums}
+main{max-width:970px;margin:auto}
+header,footer,.legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+select{appearance:auto;padding:5px 3px;border-radius:6px;background:var(--card,Canvas);color:inherit;border:1px solid var(--border,GrayText);font:inherit}
+header{margin-bottom:13px}
+#group{font-weight:600}
+#metric{margin-left:auto}
+.legend,footer{font-size:12px;color:var(--muted-foreground,GrayText)}
+.legend{margin-bottom:8px;gap:14px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+i{display:inline-block;width:12px;height:7px;border-radius:2px}
+.proof,.row{display:grid;grid-template-columns:145px 1fr 66px 59px 60px;column-gap:9px;align-items:center}
+.proof{font-size:11px;color:var(--muted-foreground,GrayText);font-weight:600;line-height:1.15;padding:6px 0}
+.proof>*:nth-child(n+3),.row>*:nth-child(n+3){text-align:right}
+.row{height:42px;border-top:1px solid var(--border,GrayText)}
+.name{font-weight:540}
+.track{height:20px;align-content:center;display:grid;gap:3px;background-image:linear-gradient(to right,color-mix(in srgb,var(--foreground,CanvasText) 8%,transparent) 1px,transparent 1px);background-size:25% 100%}
+.bar{height:9px;min-width:0;border-radius:0 2px 2px 0}
+.now{background:var(--chart-1,#348e88)}
+.prev{background:var(--muted-foreground,GrayText);opacity:.48;height:6px}
+.value{font-size:13px;font-weight:600;line-height:1.3}
+small{display:block;color:var(--muted-foreground,GrayText);font-weight:450;font-size:11px}
+.flag{color:var(--destructive,#d64d43);font-weight:600}
+footer{padding-top:10px;border-top:1px solid var(--border,GrayText)}
+@media(max-width:515px){body{font-size:12px}.proof,.row{grid-template-columns:98px 1fr 47px 34px 46px;column-gap:6px}.row{height:46px}.value{font-size:12px}.legend{gap:9px;font-size:11px}.proof{font-size:10px}.name{line-height:1.14}select{font-size:12px}}
+</style></head>
+<body><main>
+<header><select id="group" aria-label="Clip set"><option value="all">7 shared inputs</option><option value="A" selected>4 MP4s</option><option value="B">3 other formats</option></select>
+<select id="metric" aria-label="Ranking metric"><option value="seconds">Encode time (s)</option><option value="vmaf">Mean VMAF</option><option value="p10_vmaf">Mean p10 VMAF</option></select></header>
+<div class="legend"><span><i class="now"></i>4-CPU rerun</span><span id="old"><i class="prev"></i>Earlier run</span><span id="hint"></span></div>
+<div class="proof"><div>Mode</div><div id="unit"></div><div id="col"></div><div>Fits<br>10 MB</div><div>GPS<br>stripped</div></div>
+<section id="plot" aria-live="polite"></section>
+<footer id="note"></footer>
+</main>
+<script>
+const data=[{"mode":"VS GPU H.264","part":"A","fit":true,"strip":true,"seconds":17.5164861,"vmaf":88.94429142777777,"p10_vmaf":83.6958165,"before":11.011},{"mode":"FFmpeg NVENC","part":"A","fit":true,"strip":false,"seconds":7.4797083,"vmaf":77.37816832222222,"p10_vmaf":64.4139911,"before":null},{"mode":"CompressO GPU","part":"A","fit":true,"strip":true,"seconds":42.606718,"vmaf":86.95190596666667,"p10_vmaf":77.4455327,"before":91.174},{"mode":"VS GPU H.265","part":"A","fit":true,"strip":true,"seconds":7.7420729,"vmaf":87.58543641111112,"p10_vmaf":81.7845985,"before":14.367},{"mode":"VS v1 adapter","part":"A","fit":true,"strip":true,"seconds":5.3879863,"vmaf":82.70364199444445,"p10_vmaf":75.03929000000001,"before":7.742},{"mode":"FFmpeg NVENC","part":"A","fit":true,"strip":false,"seconds":9.3781621,"vmaf":81.55421758333334,"p10_vmaf":67.74921850000001,"before":null},{"mode":"CompressO GPU","part":"A","fit":true,"strip":true,"seconds":32.4982928,"vmaf":84.56348821666667,"p10_vmaf":74.66099899999999,"before":43.048},{"mode":"VS GPU H.265","part":"A","fit":true,"strip":true,"seconds":29.7727518,"vmaf":84.0004272625,"p10_vmaf":77.47814869999999,"before":31.062},{"mode":"VS v1 adapter","part":"A","fit":true,"strip":true,"seconds":9.8457758,"vmaf":75.68181603333333,"p10_vmaf":63.0451842,"before":11.049},{"mode":"VS GPU H.264","part":"A","fit":true,"strip":true,"seconds":13.5769371,"vmaf":81.90420635000001,"p10_vmaf":71.722418,"before":16.028},{"mode":"CompressO GPU","part":"A","fit":true,"strip":true,"seconds":10.6275769,"vmaf":96.7697300375,"p10_vmaf":92.6879607,"before":19.472},{"mode":"VS GPU H.265","part":"A","fit":true,"strip":true,"seconds":4.1746137,"vmaf":97.0148472875,"p10_vmaf":92.68000180000001,"before":4.743},{"mode":"VS v1 adapter","part":"A","fit":true,"strip":true,"seconds":4.0560045,"vmaf":96.3088317125,"p10_vmaf":92.26274240000001,"before":8.534},{"mode":"VS GPU H.264","part":"A","fit":true,"strip":true,"seconds":4.7385505,"vmaf":97.43715018125,"p10_vmaf":93.9349867,"before":6.32},{"mode":"FFmpeg NVENC","part":"A","fit":true,"strip":false,"seconds":2.673934,"vmaf":97.66885945,"p10_vmaf":94.3205979,"before":null},{"mode":"VS GPU H.265","part":"A","fit":true,"strip":true,"seconds":10.7403783,"vmaf":97.34206596666667,"p10_vmaf":93.6718769,"before":16.214},{"mode":"VS v1 adapter","part":"A","fit":true,"strip":true,"seconds":31.4258155,"vmaf":95.9603578,"p10_vmaf":91.85156810000001,"before":36.606},{"mode":"VS GPU H.264","part":"A","fit":true,"strip":true,"seconds":9.7998126,"vmaf":97.26107818888887,"p10_vmaf":93.805535,"before":20.352},{"mode":"FFmpeg NVENC","part":"A","fit":false,"strip":false,"seconds":3.0587352,"vmaf":98.30072755555555,"p10_vmaf":95.08586890000001,"before":null},{"mode":"CompressO GPU","part":"A","fit":true,"strip":true,"seconds":17.1878563,"vmaf":97.29423573333334,"p10_vmaf":93.612426,"before":26.373},{"mode":"VS GPU H.264","part":"B","fit":true,"strip":true,"seconds":5.3676038,"vmaf":88.93592045555556,"p10_vmaf":83.6958165,"before":21.304},{"mode":"FFmpeg NVENC","part":"B","fit":true,"strip":false,"seconds":7.7287638,"vmaf":77.37816832222222,"p10_vmaf":64.4139911,"before":null},{"mode":"CompressO GPU","part":"B","fit":true,"strip":true,"seconds":46.5716844,"vmaf":86.9510932888889,"p10_vmaf":77.4455327,"before":80.298},{"mode":"VS GPU H.265","part":"B","fit":true,"strip":true,"seconds":7.3958014,"vmaf":87.60482203333333,"p10_vmaf":81.6502607,"before":8.421},{"mode":"FFmpeg NVENC","part":"B","fit":true,"strip":false,"seconds":5.9140157,"vmaf":89.08638906249999,"p10_vmaf":79.3361175,"before":null},{"mode":"CompressO GPU","part":"B","fit":true,"strip":true,"seconds":21.8241907,"vmaf":91.27236071875,"p10_vmaf":85.10778950000001,"before":61.159},{"mode":"VS GPU H.265","part":"B","fit":true,"strip":true,"seconds":10.2890141,"vmaf":89.01995759375,"p10_vmaf":84.3235024,"before":11.711},{"mode":"VS GPU H.264","part":"B","fit":true,"strip":true,"seconds":12.2839393,"vmaf":87.90758608125,"p10_vmaf":81.214715,"before":13.649},{"mode":"CompressO GPU","part":"B","fit":true,"strip":true,"seconds":14.6475452,"vmaf":97.56650134333333,"p10_vmaf":96.4724812,"before":21.899},{"mode":"VS GPU H.265","part":"B","fit":true,"strip":true,"seconds":7.7614191,"vmaf":91.9644331,"p10_vmaf":90.1334681,"before":9.425},{"mode":"VS GPU H.264","part":"B","fit":true,"strip":true,"seconds":5.3017461,"vmaf":74.82935403333333,"p10_vmaf":73.2213494,"before":6.697},{"mode":"FFmpeg NVENC","part":"B","fit":true,"strip":false,"seconds":4.6922285,"vmaf":98.02411458333333,"p10_vmaf":97.2188338,"before":null},{"mode":"HandBrake Social","part":"A","fit":true,"strip":true,"seconds":36.5096001,"vmaf":80.53491742222222,"p10_vmaf":72.2130128,"before":51.055},{"mode":"FFmpeg x264","part":"A","fit":true,"strip":false,"seconds":83.0892856,"vmaf":68.53967540000001,"p10_vmaf":59.9892202,"before":137.042},{"mode":"FFmpeg x264","part":"A","fit":true,"strip":false,"seconds":89.3394934,"vmaf":85.31521755416667,"p10_vmaf":79.67609060000001,"before":103.445},{"mode":"HandBrake Social","part":"A","fit":true,"strip":true,"seconds":65.9967028,"vmaf":84.27619973333334,"p10_vmaf":75.3771962,"before":78.078},{"mode":"HandBrake Social","part":"A","fit":true,"strip":true,"seconds":26.0579456,"vmaf":94.3520127875,"p10_vmaf":87.7813596,"before":37.966},{"mode":"FFmpeg x264","part":"A","fit":true,"strip":false,"seconds":32.0818696,"vmaf":96.62253046250001,"p10_vmaf":92.27579730000001,"before":46.397},{"mode":"FFmpeg x264","part":"A","fit":true,"strip":false,"seconds":54.050598,"vmaf":96.26310499444443,"p10_vmaf":92.10563660000001,"before":44.651},{"mode":"HandBrake Social","part":"A","fit":true,"strip":true,"seconds":24.6931017,"vmaf":94.35696380555557,"p10_vmaf":89.6075836,"before":29.609},{"mode":"HandBrake Social","part":"B","fit":true,"strip":true,"seconds":42.3965787,"vmaf":80.55398741666667,"p10_vmaf":72.1038494,"before":71.657},{"mode":"FFmpeg x264","part":"B","fit":true,"strip":false,"seconds":94.4130709,"vmaf":68.38416724444444,"p10_vmaf":59.9369322,"before":182.864},{"mode":"FFmpeg x264","part":"B","fit":true,"strip":false,"seconds":56.8869991,"vmaf":92.35741900000001,"p10_vmaf":87.5744876,"before":132.281},{"mode":"HandBrake Social","part":"B","fit":true,"strip":true,"seconds":37.0183821,"vmaf":84.4895365375,"p10_vmaf":79.12401899999999,"before":98.247},{"mode":"HandBrake Social","part":"B","fit":true,"strip":true,"seconds":12.5929145,"vmaf":0,"p10_vmaf":0,"before":33.618},{"mode":"FFmpeg x264","part":"B","fit":true,"strip":false,"seconds":20.7970776,"vmaf":98.32228063,"p10_vmaf":97.4255654,"before":51.526},{"mode":"VS CPU AV1","part":"A","fit":true,"strip":true,"seconds":82.4232171,"vmaf":92.6866520611111,"p10_vmaf":86.5008958,"before":229.881},{"mode":"VS CPU AV1","part":"A","fit":true,"strip":true,"seconds":28.8751986,"vmaf":97.1841742,"p10_vmaf":91.6619278,"before":60.07},{"mode":"CompressO CPU","part":"A","fit":true,"strip":true,"seconds":33.3800285,"vmaf":90.745806875,"p10_vmaf":82.2838719,"before":78.073},{"mode":"HandBrake manual","part":"A","fit":true,"strip":false,"seconds":49.4805339,"vmaf":96.68915493749999,"p10_vmaf":92.6405866,"before":137.142},{"mode":"CompressO CPU","part":"A","fit":true,"strip":true,"seconds":46.6510796,"vmaf":92.79226581111111,"p10_vmaf":86.7902344,"before":97.026},{"mode":"HandBrake manual","part":"A","fit":true,"strip":false,"seconds":65.3438132,"vmaf":96.41802083888889,"p10_vmaf":92.4084954,"before":156.913},{"mode":"CompressO CPU","part":"A","fit":true,"strip":true,"seconds":154.0730713,"vmaf":73.80141175555556,"p10_vmaf":62.8157633,"before":307.807},{"mode":"HandBrake manual","part":"A","fit":true,"strip":false,"seconds":146.2584436,"vmaf":67.88998378333334,"p10_vmaf":59.2237017,"before":283.878},{"mode":"CompressO CPU","part":"A","fit":true,"strip":true,"seconds":104.0443702,"vmaf":85.20274390833333,"p10_vmaf":76.4678337,"before":190.672},{"mode":"HandBrake manual","part":"A","fit":true,"strip":false,"seconds":112.9435667,"vmaf":82.00246945833332,"p10_vmaf":75.7710762,"before":350.197},{"mode":"VS CPU H.264","part":"A","fit":true,"strip":true,"seconds":53.2916168,"vmaf":87.35565764444445,"p10_vmaf":82.9089775,"before":62.656},{"mode":"VS CPU H.264","part":"A","fit":true,"strip":true,"seconds":74.1683064,"vmaf":83.7354449375,"p10_vmaf":78.2312956,"before":131.207},{"mode":"VS CPU H.264","part":"A","fit":true,"strip":true,"seconds":34.5378184,"vmaf":97.62477085,"p10_vmaf":94.4957984,"before":59.08},{"mode":"VS CPU H.264","part":"A","fit":true,"strip":true,"seconds":46.6165211,"vmaf":96.80610135555555,"p10_vmaf":92.89953870000001,"before":48.086},{"mode":"VS CPU AV1","part":"A","fit":true,"strip":true,"seconds":64.8115762,"vmaf":97.93751838333333,"p10_vmaf":94.62805100000001,"before":99.718},{"mode":"VS CPU AV1","part":"A","fit":true,"strip":true,"seconds":158.7548915,"vmaf":90.82798624583333,"p10_vmaf":86.13055000000001,"before":223.665}], el=id=>document.getElementById(id);
+function draw(){
+ const part=el('group').value, key=el('metric').value, time=key==='seconds';
+ const n=part==='all'?7:part==='A'?4:3;
+ const subset=data.filter(r=>part==='all'||r.part===part);
+ const result=[];
+ for(const m of new Set(subset.map(r=>r.mode))){
+   const a=subset.filter(r=>r.mode===m);
+   if(a.length!==n)continue;
+   const val=a.reduce((s,r)=>s+r[key],0)/(time?1:n);
+   const was=time&&a.every(r=>r.before)?a.reduce((s,r)=>s+r.before,0):null;
+   result.push({m,val,was,cap:a.filter(r=>r.fit).length,gps:a.filter(r=>r.strip).length});
+ }
+ result.sort((a,b)=>time?a.val-b.val:b.val-a.val);
+ const max=time?Math.ceil(Math.max(...result.flatMap(r=>[r.val,r.was||0]))/50)*50:100;
+ el('unit').textContent='0 – '+max+(time?' s':'');
+ el('hint').textContent=time?'Lower is faster':'Higher scores first';
+ el('old').style.display=time?'inline-flex':'none';
+ el('col').textContent=time?'Total s':'VMAF';
+ const count=v=>'<div class="'+(v<n?'flag':'')+'">'+v+'/'+n+'</div>';
+ el('plot').innerHTML=result.map(r=>'<div class="row"><div class="name">'+r.m+'</div><div class="track">'+
+   '<div class="bar now" style="width:'+100*r.val/max+'%"></div>'+
+   (r.was?'<div class="bar prev" style="width:'+100*r.was/max+'%"></div>':'')+
+   '</div><div class="value">'+r.val.toFixed(time?1:2)+(time?'<small>'+(r.was?r.was.toFixed(1):'—')+'</small>':'')+'</div>'+count(r.cap)+count(r.gps)+'</div>').join('');
+ el('note').textContent='Only modes tested on every selected input appear. '+(time?'Earlier runs used different CPU settings and host loads. Stock NVENC had no earlier run. ':'Scores include over-cap files. ')+(part!=='A'?'HandBrake Social cropped the UI clip, which scored zero on the fixed grid.':'Stock NVENC exceeded the cap on WING IT!');
+}
+el('group').onchange=el('metric').onchange=draw;draw();
+</script></body></html>
