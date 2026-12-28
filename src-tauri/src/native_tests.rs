@@ -262,6 +262,7 @@ pub fn finalized() {
 // Run in a fresh process so that shutdown crashes cannot hide in later tests.
 // With offline_engine's six-second large.mp4, select "attempt1" through
 // "attempt4" to cancel at 5% of that attempt while a second encode is busy.
+// Set SHRINK_STRESS_REPEAT=12 to catch shutdown races across conversions.
 #[cfg(windows)]
 #[test]
 #[ignore = "Windows stress test. Set SHRINK_STRESS_INPUT and SHRINK_STRESS_CANCEL (start, middle, end, finalize)."]
@@ -293,7 +294,6 @@ fn windows_encode_and_cancel() -> Result<()> {
     assert!(mp4::probe(&out.file)?.duration > 0.);
     fs::remove_file(out.file)?;
 
-    let job = Job::default();
     let threshold = match stage.as_str() {
         "start" => 0.,
         "middle" => 0.5,
@@ -302,33 +302,39 @@ fn windows_encode_and_cancel() -> Result<()> {
         _ if matches!(attempt, Some(1..=4)) => 0.05,
         _ => anyhow::bail!("Unknown cancel stage"),
     };
-    eprintln!("cancelling at {stage}");
-    std::thread::scope(|scope| -> Result<()> {
-        let worker = (stage == "finalize").then(|| {
-            let (tx, rx) = std::sync::mpsc::channel();
-            FINALIZING.set(Some(tx));
-            let cancel = &job;
-            scope.spawn(move || {
-                rx.recv().ok()?;
-                cancel.cancel();
-                Some(Instant::now())
-            })
-        });
-        let result = encode(None, &i, &o, dir.path(), &job, None, |p| {
-            if attempt.map_or(p.fraction >= threshold, |n| {
-                p.attempt == n && p.fraction > threshold && p.fraction < 1.
-            }) {
-                job.cancel();
-            }
-        });
-        FINALIZING.take();
-        assert_eq!(result.unwrap_err().to_string(), "Cancelled");
-        if let Some(worker) = worker {
-            assert!(worker.join().unwrap().unwrap() <= FINALIZED.get().unwrap());
-        }
-        Ok(())
+    let repeats = std::env::var("SHRINK_STRESS_REPEAT").map_or(Ok(1), |value| {
+        value.parse::<std::num::NonZeroU32>().map(u32::from)
     })?;
-    assert_eq!(fs::read_dir(dir.path())?.count(), 0, "leftover files");
+    for n in 1..=repeats {
+        eprintln!("cancelling at {stage} ({n}/{repeats})");
+        let job = Job::default();
+        std::thread::scope(|scope| -> Result<()> {
+            let worker = (stage == "finalize").then(|| {
+                let (tx, rx) = std::sync::mpsc::channel();
+                FINALIZING.set(Some(tx));
+                let cancel = &job;
+                scope.spawn(move || {
+                    rx.recv().ok()?;
+                    cancel.cancel();
+                    Some(Instant::now())
+                })
+            });
+            let result = encode(None, &i, &o, dir.path(), &job, None, |p| {
+                if attempt.map_or(p.fraction >= threshold, |n| {
+                    p.attempt == n && p.fraction > threshold && p.fraction < 1.
+                }) {
+                    job.cancel();
+                }
+            });
+            FINALIZING.take();
+            assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+            if let Some(worker) = worker {
+                assert!(worker.join().unwrap().unwrap() <= FINALIZED.get().unwrap());
+            }
+            Ok(())
+        })?;
+        assert_eq!(fs::read_dir(dir.path())?.count(), 0, "leftover files");
+    }
     Ok(())
 }
 
