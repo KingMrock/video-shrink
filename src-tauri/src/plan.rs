@@ -317,7 +317,9 @@ fn plan_for(i: &Info, o: &Options, need: f64) -> Plan {
             return Plan {
                 copy: true,
                 dim: i.dim(),
-                max_bytes: i.bytes,
+                // Changing containers can add a little overhead. Keep the
+                // original packets whenever the clean file fits the cap.
+                max_bytes: p.target_bytes,
                 estimate: i.bytes as f64,
                 look: "good",
                 video_bps: i.video_bps,

@@ -1,7 +1,7 @@
 # Video Shrink
 
 Makes videos small enough to send. Drop them in, pick where they are going, press Shrink,
-then paste the smaller files straight into the chat.
+then paste the finished files straight into the chat.
 
 ![Video Shrink: Drop. Shrink. Paste. 101.7 MB to 9.83 MB in 3.3 s](docs/img/launch-card.png)
 
@@ -39,8 +39,7 @@ All files and `SHA256SUMS.txt` are on the [Latest Release page](https://github.c
   and it is made again, smaller, if it is over.
 - **Copy file (or Auto-copy)** puts the video itself on the clipboard, so Ctrl+V in Discord or WhatsApp attaches it.
 - **GIF mode.** Switch to the GIF tab for 8 MB Discord, 4 MB, 2 MB, or custom size-capped animated GIFs using 2-pass custom palettes.
-- **Already small enough?** A compatible H.264 video is copied without encoding if the clean copy fits. It loses its tags and
-  nothing else.
+- **Already small enough?** If the clean copy fits your limit, Video Shrink copies compatible H.264 video without encoding it again. Changing the container to MP4 may add a few kilobytes.
 - **Sharp before smooth.** A 60 fps clip becomes 30 fps when the limit is tight. Pick 60 under *Options* to
   keep it.
 - **Several at once.** Drop ten clips and they are done one after another. You can add more while it works.

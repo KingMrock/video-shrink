@@ -302,7 +302,10 @@ function showHardware(found) {
 function sizes(before, after, sign = '') {
   $('before').textContent = mb(before);
   $('after').textContent = sign + mb(after);
-  $('saved').textContent = after < before * 0.995 ? change(before, after) : '';
+  const extra = after - before;
+  $('saved').textContent = extra > 0 && extra < 1000000
+    ? (extra < 1000 ? `+${extra} B` : `+${Math.round(extra / 1000)} KB`)
+    : extra > 0 ? `+${mb(extra)}` : after < before * 0.995 ? change(before, after) : '';
   $('bar').style.width = `${Math.min(100, (after / before) * 100)}%`;
 }
 
