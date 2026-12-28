@@ -91,11 +91,12 @@ pub fn run(args: &[OsString]) -> Result<Value> {
 }
 
 /// Headless CLI benchmark runner exercising the exact desktop probe+plan+encode path.
-/// Usage: VideoShrink --bench <input> <output> <target_bytes> [--gpu] [--codec h264|h265|av1] [--mode size|gif] [--native]
+/// Usage: VideoShrink --bench <input> <output> <target_bytes> [--gpu] [--codec h264|h265|av1] [--mode size|gif] [--native] [--overwrite]
 pub fn bench(args: &[OsString]) -> Result<Value> {
     let mut positional = Vec::new();
     let mut gpu = false;
     let mut native = false;
+    let mut overwrite = false;
     let mut codec = "h264".to_string();
     let mut mode = "size".to_string();
     let mut idx = 0;
@@ -104,6 +105,7 @@ pub fn bench(args: &[OsString]) -> Result<Value> {
         match a.as_ref() {
             "--gpu" => gpu = true,
             "--native" => native = true,
+            "--overwrite" => overwrite = true,
             "--codec" => {
                 idx += 1;
                 codec = args
@@ -126,7 +128,7 @@ pub fn bench(args: &[OsString]) -> Result<Value> {
     }
     ensure!(
         positional.len() == 3,
-        "Usage: --bench <input> <output> <target_bytes> [--gpu] [--codec h264|h265|av1] [--mode size|gif] [--native]"
+        "Usage: --bench <input> <output> <target_bytes> [--gpu] [--codec h264|h265|av1] [--mode size|gif] [--native] [--overwrite]"
     );
     let source = PathBuf::from(&positional[0]);
     let dest = PathBuf::from(&positional[1]);
@@ -135,6 +137,10 @@ pub fn bench(args: &[OsString]) -> Result<Value> {
             && fs::canonicalize(&source).ok()
                 != fs::canonicalize(&dest).ok().filter(|_| dest.exists()),
         "Output path must differ from input path"
+    );
+    ensure!(
+        overwrite || !dest.try_exists()?,
+        "Output already exists. Use --overwrite to replace it."
     );
     let target: u64 = positional[2]
         .to_string_lossy()
@@ -175,14 +181,16 @@ pub fn bench(args: &[OsString]) -> Result<Value> {
     let out = encode(tools.as_ref(), &info, &opts, dir.path(), &job, hw, |p| {
         tries = p.attempt;
     })?;
-    if dest.exists() {
-        fs::remove_file(&dest)?;
+    // The staging directory is on the destination volume. Commit once, even
+    // if a different process created the destination during the encode.
+    let pending = tempfile::TempPath::try_from_path(out.file)?;
+    if overwrite {
+        pending.persist(&dest)
+    } else {
+        pending.persist_noclobber(&dest)
     }
-    fs::rename(&out.file, &dest).or_else(|_| {
-        fs::copy(&out.file, &dest)?;
-        let _ = fs::remove_file(&out.file);
-        Ok::<_, std::io::Error>(())
-    })?;
+    .map_err(|e| e.error)
+    .context("Could not save benchmark output")?;
     let seconds = began.elapsed().as_secs_f64();
     Ok(json!({
         "source": info.bytes,
