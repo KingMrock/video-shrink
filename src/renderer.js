@@ -375,7 +375,7 @@ shrink.onEvent((x) => {
     bar.firstElementChild.style.width = pct;
     $('prog').style.width = `${((x.index - 1 + x.fraction) / x.total) * 100}%`;
     $('progText').textContent = [x.total > 1 && `${x.index} of ${x.total}`, pct, x.speed && `${x.speed.toFixed(1)}× speed`,
-      x.left !== null && `${clock(x.left)} left${x.total > 1 ? ' for this one' : ''}`, x.attempt > 1 && 'a bit too big, trying again'].filter(Boolean).join(', ');
+      x.left !== null && `${clock(x.left)} left${x.total > 1 ? ' for this one' : ''}`, x.attempt > 1 && `attempt ${x.attempt}`].filter(Boolean).join(', ');
     if (items.length > 1) note(v, `${pct} done`);
   } else if (x.type === 'done') {
     v.state = 'done';
