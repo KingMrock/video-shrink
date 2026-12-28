@@ -240,6 +240,85 @@ fn offline_engine() -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+thread_local! {
+    static FINALIZING: std::cell::Cell<Option<std::sync::mpsc::Sender<()>>> = const { std::cell::Cell::new(None) };
+    static FINALIZED: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(windows)]
+pub fn finalizing() {
+    if let Some(tx) = FINALIZING.take() {
+        tx.send(()).unwrap();
+    }
+}
+
+#[cfg(windows)]
+pub fn finalized() {
+    FINALIZED.set(Some(Instant::now()));
+}
+
+// Each run completes a normal encode, cancels a second encode and exits.
+// Run in a fresh process so that shutdown crashes cannot hide in later tests.
+#[cfg(windows)]
+#[test]
+#[ignore = "Windows stress test. Set SHRINK_STRESS_INPUT and SHRINK_STRESS_CANCEL (start, middle, end, finalize)."]
+fn windows_encode_and_cancel() -> Result<()> {
+    let src = PathBuf::from(std::env::var("SHRINK_STRESS_INPUT")?);
+    let stage = std::env::var("SHRINK_STRESS_CANCEL")?;
+    let gpu = std::env::var_os("SHRINK_STRESS_GPU").is_some();
+    let dir = tempfile::tempdir()?;
+    let i = mp4::probe(&src)?;
+    let o = Options {
+        gpu,
+        copy: false,
+        res: "360".into(),
+        target_bytes: Some(300_000.),
+        ..Default::default()
+    };
+    let out = encode(None, &i, &o, dir.path(), &Job::default(), None, |_| {})?;
+    eprintln!("normal {:?} {} bytes", out.plan.native_backend, out.bytes);
+    assert_eq!(out.plan.gpu.is_some(), gpu);
+    assert!(!out.plan.copy && out.bytes > 0 && out.bytes <= 300_000);
+    assert!(mp4::probe(&out.file)?.duration > 0.);
+    fs::remove_file(out.file)?;
+
+    let job = Job::default();
+    let threshold = match stage.as_str() {
+        "start" => 0.,
+        "middle" => 0.5,
+        "end" => 0.95,
+        "finalize" => 2.,
+        _ => anyhow::bail!("Unknown cancel stage"),
+    };
+    eprintln!("cancelling at {stage}");
+    std::thread::scope(|scope| -> Result<()> {
+        let worker = (stage == "finalize").then(|| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            FINALIZING.set(Some(tx));
+            let cancel = &job;
+            scope.spawn(move || {
+                rx.recv().ok()?;
+                cancel.cancel();
+                Some(Instant::now())
+            })
+        });
+        let result = encode(None, &i, &o, dir.path(), &job, None, |p| {
+            if p.fraction >= threshold {
+                job.cancel();
+            }
+        });
+        FINALIZING.take();
+        assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+        if let Some(worker) = worker {
+            assert!(worker.join().unwrap().unwrap() <= FINALIZED.get().unwrap());
+        }
+        Ok(())
+    })?;
+    assert_eq!(fs::read_dir(dir.path())?.count(), 0, "leftover files");
+    Ok(())
+}
+
 #[test]
 fn fallback_and_no_overwrite() -> Result<()> {
     let d = tempfile::tempdir()?;

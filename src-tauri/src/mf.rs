@@ -411,7 +411,11 @@ unsafe fn attempt(
             s.end
         );
     }
+    #[cfg(test)]
+    crate::native_tests::finalizing();
     writer.Finalize().context("Finish MP4")?;
+    #[cfg(test)]
+    crate::native_tests::finalized();
     Ok(confirmed)
 }
 
