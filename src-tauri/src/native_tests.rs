@@ -260,26 +260,36 @@ pub fn finalized() {
 
 // Each run completes a normal encode, cancels a second encode and exits.
 // Run in a fresh process so that shutdown crashes cannot hide in later tests.
+// With offline_engine's six-second large.mp4, select "attempt1" through
+// "attempt4" to cancel at 5% of that attempt while a second encode is busy.
 #[cfg(windows)]
 #[test]
 #[ignore = "Windows stress test. Set SHRINK_STRESS_INPUT and SHRINK_STRESS_CANCEL (start, middle, end, finalize)."]
 fn windows_encode_and_cancel() -> Result<()> {
     let src = PathBuf::from(std::env::var("SHRINK_STRESS_INPUT")?);
     let stage = std::env::var("SHRINK_STRESS_CANCEL")?;
+    let attempt = stage
+        .strip_prefix("attempt")
+        .map(str::parse::<u32>)
+        .transpose()?;
     let gpu = std::env::var_os("SHRINK_STRESS_GPU").is_some();
     let dir = tempfile::tempdir()?;
     let i = mp4::probe(&src)?;
     let o = Options {
         gpu,
         copy: false,
-        res: "360".into(),
-        target_bytes: Some(300_000.),
+        res: if attempt.is_some() { "auto" } else { "360" }.into(),
+        target_bytes: Some(if attempt.is_some() {
+            1_500_000.
+        } else {
+            300_000.
+        }),
         ..Default::default()
     };
     let out = encode(None, &i, &o, dir.path(), &Job::default(), None, |_| {})?;
     eprintln!("normal {:?} {} bytes", out.plan.native_backend, out.bytes);
     assert_eq!(out.plan.gpu.is_some(), gpu);
-    assert!(!out.plan.copy && out.bytes > 0 && out.bytes <= 300_000);
+    assert!(!out.plan.copy && out.bytes > 0 && out.bytes <= out.plan.target_bytes);
     assert!(mp4::probe(&out.file)?.duration > 0.);
     fs::remove_file(out.file)?;
 
@@ -289,6 +299,7 @@ fn windows_encode_and_cancel() -> Result<()> {
         "middle" => 0.5,
         "end" => 0.95,
         "finalize" => 2.,
+        _ if matches!(attempt, Some(1..=4)) => 0.05,
         _ => anyhow::bail!("Unknown cancel stage"),
     };
     eprintln!("cancelling at {stage}");
@@ -304,7 +315,9 @@ fn windows_encode_and_cancel() -> Result<()> {
             })
         });
         let result = encode(None, &i, &o, dir.path(), &job, None, |p| {
-            if p.fraction >= threshold {
+            if attempt.map_or(p.fraction >= threshold, |n| {
+                p.attempt == n && p.fraction > threshold && p.fraction < 1.
+            }) {
                 job.cancel();
             }
         });
