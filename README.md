@@ -7,21 +7,21 @@ then paste the smaller files straight into the chat.
 
 ## Download (no coding needed)
 
-**Video Shrink v1.1.1** can keep more detail in screen recordings and retries a failed Windows software encode once. See the [before and after measurements](benchmarks/AB_TABLE.md).
+**Video Shrink v1.1.2** keeps stereo after quiet openings and checks for Windows timing problems before encoding. See the [release notes](build/RELEASE_NOTES.md).
 
 **[Open the download page (auto-detects your computer)](https://kingmrock.github.io/video-shrink/)**, or grab your file directly below:
 
 | Your computer | Direct download | How to open it |
 |---|---|---|
-| **Windows** | **[Download for Windows (.msi)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.1/VideoShrink-1.1.1-win-x64.msi)** | Standard WiX `.msi` installer (replaced NSIS in v1.0.1 to avoid unsigned NSIS false positives). First time only if SmartScreen asks: *More info* → *Run anyway*. |
-| Windows (portable .zip) | [Download the .zip](https://github.com/KingMrock/video-shrink/releases/download/v1.1.1/VideoShrink-1.1.1-win-x64.zip) | Nothing to install: unzip the whole folder, double-click `VideoShrink.exe`. |
-| Mac (M1 / M2 / M3 / M4) | [Download for Apple Silicon (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.1/VideoShrink-1.1.1-mac-arm64.dmg) | Open the `.dmg`, drag Video Shrink to Applications. First time only: *System Settings → Privacy & Security → Open Anyway*. |
-| Mac (Intel) | [Download for Intel Mac (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.1/VideoShrink-1.1.1-mac-x64.dmg) | Same as above. |
-| Linux | [Download for Linux (.AppImage)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.1/VideoShrink-1.1.1-linux-x64.AppImage) | Right-click → *Allow executing as program* (or `chmod +x`), then double-click. |
+| **Windows** | **[Download for Windows (.msi)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.2/VideoShrink-1.1.2-win-x64.msi)** | Standard WiX `.msi` installer (replaced NSIS in v1.0.1 to avoid unsigned NSIS false positives). First time only if SmartScreen asks: *More info* → *Run anyway*. |
+| Windows (portable .zip) | [Download the .zip](https://github.com/KingMrock/video-shrink/releases/download/v1.1.2/VideoShrink-1.1.2-win-x64.zip) | Nothing to install: unzip the whole folder, double-click `VideoShrink.exe`. |
+| Mac (M1 / M2 / M3 / M4) | [Download for Apple Silicon (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.2/VideoShrink-1.1.2-mac-arm64.dmg) | Open the `.dmg`, drag Video Shrink to Applications. First time only: *System Settings → Privacy & Security → Open Anyway*. |
+| Mac (Intel) | [Download for Intel Mac (.dmg)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.2/VideoShrink-1.1.2-mac-x64.dmg) | Same as above. |
+| Linux | [Download for Linux (.AppImage)](https://github.com/KingMrock/video-shrink/releases/download/v1.1.2/VideoShrink-1.1.2-linux-x64.AppImage) | Right-click → *Allow executing as program* (or `chmod +x`), then double-click. |
 
 **Verify the build came untouched from this public repo:** every release file is built on GitHub Actions and signed with [GitHub Build Provenance Attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations):
 ```sh
-gh attestation verify VideoShrink-1.1.1-win-x64.msi -R KingMrock/video-shrink
+gh attestation verify VideoShrink-1.1.2-win-x64.msi -R KingMrock/video-shrink
 ```
 
 **One-time setup.** Windows can shrink compatible H.264 MP4 files with its built-in encoder.
@@ -116,6 +116,8 @@ py -3.11 build/package-windows.py
 ```
 
 The release workflow checks all four builds. A manual run builds artifacts only. A matching version tag publishes them.
+
+For command-line measurements, use `VideoShrink --bench INPUT OUTPUT TARGET_BYTES`. Choose a new output path or add `--overwrite` to replace an existing file after a successful conversion.
 
 Run `VideoShrink --smoke` with FFmpeg on PATH to check the embedded UI files and run a real CPU encode
 without opening a window. Run `node test/bench.js` or `node test/bench.js --gpu` after a release build

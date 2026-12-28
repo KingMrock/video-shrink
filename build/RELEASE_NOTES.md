@@ -1,13 +1,11 @@
-## What's new in v1.1.1
+## What's new in v1.1.2
 
-- **Discord is now 20 MB.** Discord raised its free upload limit from 10 MB in August 2026. The Discord button uses the new limit in the app and the phone tool, so your videos can keep more detail. For 10 MB, choose *Custom*. The *Medium* button had the same size, so it is gone.
-- **Sharper screen recordings.** When a reduced-resolution GPU encode uses less than 65% of the limit, Video Shrink can try a higher resolution. The extra pass takes longer. If it fails or exceeds the limit, the first copy is still available.
-- **Better H.265 quality on supported NVIDIA cards.** The encoder now adjusts quality across frames using temporal adaptive quantization alone.
-- **Windows recovery.** If the built-in software encoder fails before producing a usable file, Video Shrink clears the partial file and tries once more.
-- **Video previews are back on Windows.** With FFmpeg installed, the first MP4 files you added showed the app icon instead of a picture from the video.
-- **Simpler downloads.** The [download page](https://kingmrock.github.io/video-shrink/) picks a file for your computer or opens the phone tool.
+- Stereo stays in both channels, even when a video starts with silence or one person speaking.
+- On Windows, Video Shrink asks for FFmpeg up front when the built-in encoder could put sound and picture out of sync.
+- If Video Shrink tries again, you see the attempt number. Sometimes the first copy fits and the app is trying to keep more detail.
+- A video that already fits the limit stays at or below its original size.
 
-### What we measured
+### Earlier quality measurements from v1.1.1
 
 In our 10 MB tests, the H.264 screen recording went from 720p to 1080p. Its picture quality score rose from 79.92 VMAF to 98.13 VMAF. <!-- claim clip=webm subject=h264_before --> <!-- claim clip=webm subject=h264_after -->
 H.265 scores improved on all seven clips. The 4K Charge MP4 went from 87.59 VMAF to 91.46 VMAF. <!-- claim clip=charge subject=h265_before --> <!-- claim clip=charge subject=h265_after -->
@@ -20,11 +18,11 @@ Windows can shrink compatible H.264 MP4 files with its built-in encoder. Other d
 
 | System | File |
 |---|---|
-| Windows 10 and 11, 64-bit | `VideoShrink-1.1.1-win-x64.msi` (standard WiX Windows Installer) |
-| Windows, portable | `VideoShrink-1.1.1-win-x64.zip` (unzip the whole folder, open `VideoShrink.exe`) |
-| Mac with an Apple chip | `VideoShrink-1.1.1-mac-arm64.dmg` |
-| Mac with an Intel chip | `VideoShrink-1.1.1-mac-x64.dmg` |
-| Linux, 64-bit | `VideoShrink-1.1.1-linux-x64.AppImage` |
+| Windows 10 and 11, 64-bit | `VideoShrink-1.1.2-win-x64.msi` (standard WiX Windows Installer) |
+| Windows, portable | `VideoShrink-1.1.2-win-x64.zip` (unzip the whole folder, open `VideoShrink.exe`) |
+| Mac with an Apple chip | `VideoShrink-1.1.2-mac-arm64.dmg` |
+| Mac with an Intel chip | `VideoShrink-1.1.2-mac-x64.dmg` |
+| Linux, 64-bit | `VideoShrink-1.1.2-linux-x64.AppImage` |
 
 The installers are unsigned, so your system may ask before opening them. See the [first-start instructions](https://github.com/KingMrock/video-shrink#first-start) and compare your download with `SHA256SUMS.txt` on the release page.
 
