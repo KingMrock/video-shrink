@@ -554,6 +554,18 @@ fn bench_requires_opt_in_to_replace_an_existing_file() -> Result<()> {
     assert!(crate::smoke::bench(&args).is_err());
     assert_eq!(fs::read(&dest)?, b"keep");
     args[2] = "10000000".into();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Deny replacement only at the final rename, after a valid conversion.
+        let _lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&dest)?;
+        let error = crate::smoke::bench(&args).unwrap_err();
+        assert!(error.to_string().contains("save benchmark output"));
+        assert_eq!(fs::read(&dest)?, b"keep");
+    }
     let result = crate::smoke::bench(&args)?;
     assert_eq!(result["bytes"], fs::metadata(dest)?.len());
     Ok(())
