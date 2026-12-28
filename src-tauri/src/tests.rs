@@ -145,6 +145,7 @@ fn only_unmodified_compatible_videos_copy() {
     };
     let o = Options::default();
     assert!(plan(&i, &o).copy);
+    assert_eq!(plan(&i, &o).max_bytes, i.bytes);
     for changed in [
         Options {
             audio: "none".into(),
@@ -533,6 +534,28 @@ fn remux_exact_limit_and_one_byte_over() -> Result<()> {
     let smaller = run(&i, i.bytes)?;
     assert!(!smaller.plan.copy && smaller.bytes <= i.bytes);
     assert_eq!(fs::metadata(smaller.file)?.len(), smaller.bytes);
+    Ok(())
+}
+#[test]
+fn bench_requires_opt_in_to_replace_an_existing_file() -> Result<()> {
+    let (dir, _, source) = fixture()?;
+    let dest = dir.path().join("existing.mp4");
+    fs::write(&dest, b"keep")?;
+    let mut args = vec![
+        source.file.into_os_string(),
+        dest.clone().into_os_string(),
+        "10000000".into(),
+    ];
+    let result = crate::smoke::bench(&args);
+    assert_eq!(fs::read(&dest)?.len(), 4);
+    assert!(result.unwrap_err().to_string().contains("--overwrite"));
+    args.push("--overwrite".into());
+    args[2] = "1".into();
+    assert!(crate::smoke::bench(&args).is_err());
+    assert_eq!(fs::read(&dest)?, b"keep");
+    args[2] = "10000000".into();
+    let result = crate::smoke::bench(&args)?;
+    assert_eq!(result["bytes"], fs::metadata(dest)?.len());
     Ok(())
 }
 #[test]
