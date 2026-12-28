@@ -455,6 +455,72 @@ fn timeline_edits_require_tools_before_windows_encodes_a_frame() -> Result<()> {
 
 #[cfg(windows)]
 #[test]
+fn windows_drains_audio_after_video_ends() -> Result<()> {
+    if !windows_mf_usable() {
+        return Ok(());
+    }
+    let dir = tempfile::tempdir()?;
+    let t = setup::resolve(None).expect("fixture tools");
+    let src = dir.path().join("tail.mp4");
+    // At 30 fps and 48 kHz, the last decoded AAC sample can still be
+    // pending when Windows reports end of video. Delivery order can vary.
+    let status = setup::command(&t.ffmpeg)
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=320x180:r=30:d=2",
+        ])
+        .args(["-f", "lavfi", "-i", "sine=d=2:r=48000"])
+        .args([
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "14",
+            "-pix_fmt",
+            "yuv420p",
+        ])
+        .args([
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ac",
+            "2",
+            "-movflags",
+            "+faststart",
+        ])
+        .arg(&src)
+        .status()?;
+    ensure!(status.success(), "fixture failed");
+    let i = mp4::probe(&src)?;
+    let o = Options {
+        copy: false,
+        target_bytes: Some(200_000.),
+        ..Default::default()
+    };
+    for _ in 0..6 {
+        let mut last = (0, 0.);
+        let mut restarted = false;
+        let out = encode(None, &i, &o, dir.path(), &Job::default(), None, |p| {
+            restarted |= p.attempt == last.0 && p.fraction < last.1;
+            last = (p.attempt, p.fraction);
+        })?;
+        assert!(!restarted, "Windows repeated the same attempt");
+        assert!(!out.plan.copy && out.bytes <= 200_000);
+        let made = mp4::probe(&out.file)?;
+        assert!(made.audio_index.is_some() && (made.duration - i.duration).abs() < 0.1);
+        fs::remove_file(out.file)?;
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
 fn windows_retries_an_oversized_first_attempt() -> Result<()> {
     if !windows_mf_usable() {
         return Ok(());
