@@ -408,12 +408,13 @@ unsafe fn pump(
     let mut last = -1.;
     let mut video_origin = None;
     let mut empty = 0;
+    let mut request = MF_SOURCE_READER_ANY_STREAM.0 as u32;
     while streams.iter().any(|s| !s.done) {
         job.check()?;
         let (mut idx, mut flags, mut time, mut sample) = (0, 0, 0, None);
         reader
             .ReadSample(
-                MF_SOURCE_READER_ANY_STREAM.0 as u32,
+                request,
                 0,
                 Some(&mut idx),
                 Some(&mut flags),
@@ -484,7 +485,12 @@ unsafe fn pump(
         }
         if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
             s.done = true;
-            reader.SetStreamSelection(idx, false)?;
+            // Changing the selection here can make the next ReadSample fail
+            // with E_FAIL while the last AAC sample is still pending. Leave
+            // the reader configured and drain the remaining stream directly.
+            if let Some(remaining) = streams.iter().find(|s| !s.done) {
+                request = remaining.source;
+            }
         }
     }
     job.check()?;
