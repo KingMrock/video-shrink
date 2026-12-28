@@ -145,7 +145,7 @@ fn only_unmodified_compatible_videos_copy() {
     };
     let o = Options::default();
     assert!(plan(&i, &o).copy);
-    assert_eq!(plan(&i, &o).max_bytes, i.bytes);
+    assert_eq!(plan(&i, &o).max_bytes, 10_000_000);
     for changed in [
         Options {
             audio: "none".into(),

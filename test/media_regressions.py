@@ -130,12 +130,29 @@ class Media(unittest.TestCase):
         bench(src, self.out, 1000000, "--overwrite", check=True)
         self.assertGreater(self.out.stat().st_size, len(old))
 
-    def test_remux_never_grows(self):
+    def test_remux_preserves_packets_within_chosen_limit(self):
         src = self.root / "short.mkv"
         ff("-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=1",
            "-c:v", "libx264", "-preset", "ultrafast", src)
-        bench(src, self.out, 10000000, check=True)
-        self.assertLessEqual(self.out.stat().st_size, src.stat().st_size)
+        def video_packets(path):
+            return sp.check_output([
+                "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_packets",
+                "-show_entries", "packet=data_hash", "-show_data_hash", "sha256",
+                "-of", "csv=p=0", path,
+            ]).splitlines()
+
+        cap = 10_000_000
+        result = bench(src, self.out, cap, check=True)
+        packets = video_packets(src)
+        self.assertEqual(len(packets), 30)
+        self.assertEqual(video_packets(self.out), packets)
+        self.assertTrue(json.loads(result.stdout)["copy"])
+        self.assertGreater(self.out.stat().st_size, src.stat().st_size)
+        self.assertLessEqual(self.out.stat().st_size, cap)
+        tight = self.root / "tight.mp4"
+        result = bench(src, tight, src.stat().st_size, check=True)
+        self.assertFalse(json.loads(result.stdout)["copy"])
+        self.assertLessEqual(tight.stat().st_size, src.stat().st_size)
 
 
 if __name__ == "__main__":

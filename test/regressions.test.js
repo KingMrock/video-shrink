@@ -26,6 +26,21 @@ test('a second pass does not assume the previous file was too big', () => {
   assert.match(text.textContent, /attempt 2/i);
 });
 
+test('a larger clean copy shows its size increase without claiming savings', () => {
+  const renderer = fs.readFileSync(path.join(root, 'src/renderer.js'), 'utf8');
+  const sizes = renderer.match(/function sizes\([\s\S]*?\n\}/)[0];
+  const mb = renderer.match(/const mb = [\s\S]*?\n\};/)[0];
+  const change = renderer.match(/const change = .*;/)[0];
+  const fields = {before: {}, after: {}, saved: {}, bar: {style: {}}};
+  const render = vm.runInNewContext([mb, change, sizes, 'sizes'].join('\n'), {$: id => fields[id]});
+  render(9000000, 9004000);
+  assert.match(fields.saved.textContent, /^\+4 KB$/);
+  render(9000000, 9000000);
+  assert.equal(fields.saved.textContent, '');
+  render(9000000, 4500000);
+  assert.match(fields.saved.textContent, /−50%/);
+});
+
 test('relative links in Markdown and HTML point to published files', () => {
   const files = new Set(execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'}).split('\0').filter(Boolean));
   const missing = [];
