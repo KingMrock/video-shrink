@@ -112,11 +112,10 @@ unsafe fn video_type(format: &GUID, p: &Plan, rate: u64) -> Result<IMFMediaType>
 
 unsafe fn video(
     reader: &IMFSourceReader,
-    writer: &IMFSinkWriter,
     idx: u32,
     p: &Plan,
     dxgi: bool,
-) -> Result<u32> {
+) -> Result<(IMFMediaType, IMFAttributes)> {
     let native = reader.GetNativeMediaType(idx, 0)?;
     let subtype = native.GetGUID(&MF_MT_SUBTYPE)?;
     ensure!(
@@ -155,7 +154,6 @@ unsafe fn video(
     let output = video_type(&MFVideoFormat_H264, p, rate)?;
     output.SetUINT32(&MF_MT_AVG_BITRATE, p.video_bps as u32)?;
     output.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_Main.0 as u32)?;
-    let sink = writer.AddStream(&output)?;
     let mut params = None;
     MFCreateAttributes(&mut params, 2)?;
     let params = params.context("No encoder parameters")?;
@@ -173,17 +171,9 @@ unsafe fn video(
         params.SetUINT32(&CODECAPI_AVEncCommonQualityVsSpeed, 70)?;
     }
     params.SetUINT32(&CODECAPI_AVEncCommonMeanBitRate, p.video_bps as u32)?;
-    writer
-        .SetInputMediaType(sink, &actual, &params)
-        .context("H.264 encoder")?;
-    Ok(sink)
+    Ok((output, params))
 }
-unsafe fn audio(
-    reader: &IMFSourceReader,
-    writer: &IMFSinkWriter,
-    idx: u32,
-    p: &Plan,
-) -> Result<u32> {
+unsafe fn audio(reader: &IMFSourceReader, idx: u32, p: &Plan) -> Result<IMFMediaType> {
     let native = reader.GetNativeMediaType(idx, 0)?;
     ensure!(
         native.GetGUID(&MF_MT_SUBTYPE)? == MFAudioFormat_AAC,
@@ -207,11 +197,26 @@ unsafe fn audio(
     output.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, channels)?;
     output.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, p.audio_bps as u32 / 8)?;
     output.SetUINT32(&MF_MT_AAC_PAYLOAD_TYPE, 0)?;
-    let sink = writer.AddStream(&output)?;
-    writer
-        .SetInputMediaType(sink, &actual, None)
-        .context("AAC encoder")?;
-    Ok(sink)
+    Ok(output)
+}
+
+// MFCreateSinkWriterFromMediaSink leaves shutdown to the caller. Declare
+// these guards before the writer so even setup errors release it first.
+struct Mp4Sink(IMFMediaSink);
+impl Drop for Mp4Sink {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.0.Shutdown();
+        }
+    }
+}
+struct OutputFile(IMFByteStream);
+impl Drop for OutputFile {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.0.Close();
+        }
+    }
 }
 
 struct Stream {
@@ -221,6 +226,8 @@ struct Stream {
     end: f64,
     done: bool,
     format: IMFMediaType,
+    output: IMFMediaType,
+    params: Option<IMFAttributes>,
 }
 
 unsafe fn compatible(before: &IMFMediaType, after: &IMFMediaType, video: bool) -> Result<bool> {
@@ -262,13 +269,13 @@ unsafe fn attempt(
     progress: &mut dyn FnMut(Progress),
 ) -> Result<bool> {
     let began = Instant::now();
+    let device = hardware.then(|| manager()).transpose()?;
     let mut reader_attrs = None;
     let mut writer_attrs = None;
     MFCreateAttributes(&mut reader_attrs, 3)?;
     MFCreateAttributes(&mut writer_attrs, 2)?;
     let reader_attrs = reader_attrs.context("No source reader attributes")?;
     let writer_attrs = writer_attrs.context("No sink writer attributes")?;
-    let device = hardware.then(|| manager()).transpose()?;
     if let Some((_, dxgi)) = &device {
         reader_attrs.SetUnknown(&MF_SOURCE_READER_D3D_MANAGER, dxgi)?;
         writer_attrs.SetUnknown(&MF_SINK_WRITER_D3D_MANAGER, dxgi)?;
@@ -282,18 +289,6 @@ unsafe fn attempt(
     let reader = MFCreateSourceReaderFromURL(&HSTRING::from(i.file.as_os_str()), &reader_attrs)
         .context("Open source")?;
     reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
-    // Keep SinkWriter throttling enabled so the read loop respects encoder
-    // backpressure instead of queuing unbounded raw NV12 frames in RAM.
-    // Let the sink finalize in place. Some Windows builds corrupt chunk
-    // offsets with MF_MPEG4SINK_MOOV_BEFORE_MDAT on short clips.
-    let url = HSTRING::from(path.as_os_str());
-    let stream = MFCreateFile(
-        MF_ACCESSMODE_READWRITE,
-        MF_OPENMODE_FAIL_IF_EXIST,
-        MF_FILEFLAGS_NONE,
-        &url,
-    )?;
-    let writer = MFCreateSinkWriterFromURL(&url, &stream, &writer_attrs).context("Create MP4")?;
 
     // Stream indices in MF need not match the order of tracks in the file.
     let mut streams = Vec::new();
@@ -306,18 +301,21 @@ unsafe fn attempt(
             continue;
         }
         reader.SetStreamSelection(idx, true)?;
-        let sink = if is_video {
-            video(&reader, &writer, idx, p, hardware)?
+        let (output, params) = if is_video {
+            let (output, params) = video(&reader, idx, p, hardware)?;
+            (output, Some(params))
         } else {
-            audio(&reader, &writer, idx, p)?
+            (audio(&reader, idx, p)?, None)
         };
         streams.push(Stream {
             source: idx,
-            sink,
+            sink: 0,
             video: is_video,
             end: 0.,
             done: false,
             format: reader.GetCurrentMediaType(idx)?,
+            output,
+            params,
         });
     }
     ensure!(
@@ -325,12 +323,90 @@ unsafe fn attempt(
             && streams.len() == 1 + usize::from(p.audio_bps > 0.),
         "Missing media streams"
     );
+    // Keep writer throttling enabled and finalize in place. The Rust cleaner
+    // moves moov only after the Windows file handle has been closed.
+    let file = OutputFile(MFCreateFile(
+        MF_ACCESSMODE_READWRITE,
+        MF_OPENMODE_FAIL_IF_EXIST,
+        MF_FILEFLAGS_NONE,
+        &HSTRING::from(path.as_os_str()),
+    )?);
+    let media = Mp4Sink(
+        MFCreateMPEG4MediaSink(
+            &file.0,
+            streams.iter().find(|s| s.video).map(|s| &s.output),
+            streams.iter().find(|s| !s.video).map(|s| &s.output),
+        )
+        .context("Create MP4")?,
+    );
+    // Locals drop in reverse creation order. Release both endpoints before
+    // shutting down the sink and closing the file, with DXGI still alive.
+    let reader = reader;
+    let writer = MFCreateSinkWriterFromMediaSink(&media.0, &writer_attrs)?;
+    ensure!(
+        media.0.GetStreamSinkCount()? as usize == streams.len(),
+        "Missing MP4 stream"
+    );
+    for idx in 0..streams.len() as u32 {
+        let major = media
+            .0
+            .GetStreamSinkByIndex(idx)?
+            .GetMediaTypeHandler()?
+            .GetMajorType()?;
+        let s = streams
+            .iter_mut()
+            .find(|s| s.video == (major == MFMediaType_Video))
+            .context("Unexpected MP4 stream")?;
+        s.sink = idx;
+        writer
+            .SetInputMediaType(idx, &s.format, s.params.as_ref())
+            .context("Configure MP4 encoder")?;
+    }
     job.check()?;
     writer.BeginWriting().context("Start encoding")?;
     let confirmed = hardware
         && streams
             .iter()
             .any(|s| s.video && hardware_encoder(&writer, s.sink));
+    let result = pump(
+        &reader,
+        &writer,
+        &mut streams,
+        p,
+        job,
+        attempt,
+        progress,
+        began,
+    );
+    if result.is_err() {
+        // A cancelled attempt can still have frames in the hardware work
+        // queue. Discard these before releasing the encoder and its surfaces.
+        let _ = writer.Flush(MF_SINK_WRITER_ALL_STREAMS.0);
+        // The synchronous reader has no outstanding ReadSample call. It may
+        // have reported MF_SOURCE_READERF_ERROR, which forbids further calls.
+    }
+    #[cfg(test)]
+    crate::native_tests::finalizing();
+    // No async callback is installed. Finalize waits for completion. Never
+    // publish a cancelled file even if it finalized successfully.
+    let finished = writer.Finalize();
+    #[cfg(test)]
+    crate::native_tests::finalized();
+    result?;
+    finished.context("Finish MP4")?;
+    Ok(confirmed)
+}
+
+unsafe fn pump(
+    reader: &IMFSourceReader,
+    writer: &IMFSinkWriter,
+    streams: &mut [Stream],
+    p: &Plan,
+    job: &Job,
+    attempt: u32,
+    progress: &mut dyn FnMut(Progress),
+    began: Instant,
+) -> Result<()> {
     let mut last = -1.;
     let mut video_origin = None;
     let mut empty = 0;
@@ -414,7 +490,7 @@ unsafe fn attempt(
         }
     }
     job.check()?;
-    for s in &streams {
+    for s in streams {
         ensure!(
             s.end > 0.
                 && (!s.video || (s.end - p.duration).abs() < 0.25_f64.max(p.duration * 0.03)),
@@ -422,12 +498,7 @@ unsafe fn attempt(
             s.end
         );
     }
-    #[cfg(test)]
-    crate::native_tests::finalizing();
-    writer.Finalize().context("Finish MP4")?;
-    #[cfg(test)]
-    crate::native_tests::finalized();
-    Ok(confirmed)
+    Ok(())
 }
 
 // A headless software MFT can still be tearing down when the next writer starts.
@@ -465,7 +536,7 @@ pub fn available() -> bool {
     static AVAILABLE: OnceLock<bool> = OnceLock::new();
     // SAFETY: pin the system DLLs before the first delay-loaded call.
     *AVAILABLE.get_or_init(|| unsafe {
-        [w!("mfplat.dll"), w!("mfreadwrite.dll")]
+        [w!("mfplat.dll"), w!("mfreadwrite.dll"), w!("mf.dll")]
             .into_iter()
             .all(|dll| LoadLibraryExW(dll, None, LOAD_LIBRARY_SEARCH_SYSTEM32).is_ok())
     })
