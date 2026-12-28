@@ -63,6 +63,19 @@ class Media(unittest.TestCase):
                                          "-f", "s16le", "-"))
                 self.assertGreater(max(abs(l-r) for l, r in zip(pcm[::2], pcm[1::2])), 1000)
 
+    def test_silence_is_not_mono_evidence(self):
+        src = self.root / "silent.mkv"
+        ff("-f", "lavfi", "-i", "testsrc2=s=160x96:r=5:d=4",
+           "-f", "lavfi", "-i", "anullsrc=cl=stereo:r=48000:d=4",
+           "-c:v", "libx264", "-c:a", "pcm_s16le", src)
+        for cap in (500000, 120000):
+            with self.subTest(cap=cap):
+                dest = self.root / f"{cap}.mp4"
+                bench(src, dest, cap, check=True)
+                channels = sp.check_output(["ffprobe", "-v", "error", "-select_streams", "a:0",
+                                            "-show_entries", "stream=channels", "-of", "csv=p=0", dest])
+                self.assertEqual(int(channels), 2)
+
     @unittest.skipUnless(sys.platform == "win32", "Windows Media Foundation")
     def test_flash_beep(self):
         for fps, preset in [(24, "veryfast"), (30, "ultrafast"), (60, "veryfast")]:
