@@ -320,6 +320,43 @@ fn malformed_media_is_never_published() -> Result<()> {
 
 #[cfg(windows)]
 #[test]
+fn timeline_edits_require_tools_before_windows_encodes_a_frame() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let t = setup::resolve(None).expect("fixture tools");
+    let f = d.path().join("edited.mp4");
+    fixture(&t, &f, false, false)?;
+    let mut bytes = fs::read(&f)?;
+    // The last track is audio. This trim cannot be treated as AAC priming.
+    let edit = bytes.windows(4).rposition(|b| b == b"elst").unwrap();
+    assert_eq!(bytes[edit + 4], 0);
+    // Set a one-second audio trim at the fixture's 44.1 kHz time base.
+    bytes[edit + 16..edit + 20].copy_from_slice(&44100u32.to_be_bytes());
+    fs::write(&f, bytes)?;
+    let i = mp4::probe(&f)?;
+    // Cleaning without a transcode must still preserve the original timeline.
+    let copy = encode(
+        None,
+        &i,
+        &Options::default(),
+        d.path(),
+        &Job::default(),
+        None,
+        |_| {},
+    )?;
+    assert!(copy.plan.copy);
+    let o = Options {
+        target_bytes: Some(300_000.),
+        ..Default::default()
+    };
+    let job = Job::default();
+    let result = encode(None, &i, &o, d.path(), &job, None, |_| job.cancel());
+    assert!(!job.cancelled(), "the Windows encoder started");
+    assert!(result.unwrap_err().is::<NeedsTools>());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
 fn windows_retries_an_oversized_first_attempt() -> Result<()> {
     if !windows_mf_usable() {
         return Ok(());
