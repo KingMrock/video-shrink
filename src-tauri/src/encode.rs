@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
     time::Instant,
 };
 use tempfile::{TempDir, TempPath};
@@ -125,11 +125,7 @@ fn maps(c: &mut Command, i: &Info, p: &Plan, kept: bool) {
                 "-b:a",
                 &(p.audio_bps as u64).to_string(),
                 "-ac",
-                if p.mono_audio || p.audio_bps < 48000. {
-                    "1"
-                } else {
-                    "2"
-                },
+                if p.mono_audio { "1" } else { "2" },
                 "-ar",
                 "48000",
             ]);
@@ -151,78 +147,6 @@ fn worth_keeping(i: &Info, p: &Plan, work: &Path) -> bool {
     let shrink = i.dim().pixels() * i.fps / (p.dim.pixels() * p.fps);
     let worst = p.dim.pixels() * p.fps * p.duration * 1.5 / 8.;
     (i.hdr || shrink >= 2.) && fs2::available_space(work).unwrap_or_default() as f64 > 2. * worst
-}
-
-/// Fast (<80ms) stereo side-energy check. Returns true only when the audio is
-/// effectively mono/dual-mono across the entire sampled span (overall side
-/// energy < 0.5% AND no active 256-sample block has > 1.5% side energy).
-fn is_mono_safe(tools: &Tools, i: &Info, p: &Plan) -> bool {
-    let Some(idx) = i.audio_index else {
-        return false;
-    };
-    if p.audio_bps <= 64e3 || p.max_bytes == 0 {
-        return false;
-    }
-    let mut c = command(&tools.ffmpeg);
-    c.args(["-hide_banner", "-nostdin", "-v", "error"]);
-    if p.trimmed {
-        c.args(["-ss", &p.start.to_string()]);
-    }
-    c.args([
-        "-t",
-        &p.duration.min(45.).to_string(),
-        "-protocol_whitelist",
-        "file,pipe",
-        "-i",
-    ])
-    .arg(&i.file)
-    .args([
-        "-map",
-        &format!("0:{idx}"),
-        "-vn",
-        "-ac",
-        "2",
-        "-ar",
-        "8000",
-        "-f",
-        "f32le",
-        "pipe:1",
-    ])
-    .stdin(Stdio::null())
-    .stderr(Stdio::null());
-    let Ok(out) = c.output() else {
-        return false;
-    };
-    if !out.status.success() || out.stdout.len() < 8 * 256 {
-        return false;
-    }
-    let frames = out.stdout.len() / 8;
-    let mut total_energy = 0.0_f64;
-    let mut total_side = 0.0_f64;
-    let mut block_e = 0.0_f64;
-    let mut block_s = 0.0_f64;
-    for (n, chunk) in out.stdout.chunks_exact(8).enumerate() {
-        let l = f32::from_le_bytes(chunk[0..4].try_into().unwrap()) as f64;
-        let r = f32::from_le_bytes(chunk[4..8].try_into().unwrap()) as f64;
-        let e = 0.5 * (l * l + r * r);
-        let s = 0.25 * (l - r) * (l - r);
-        total_energy += e;
-        total_side += s;
-        block_e += e;
-        block_s += s;
-        if (n + 1) % 256 == 0 {
-            // Veto if any active block has noticeable stereo separation.
-            if block_e > 256. * 1e-4 && block_s / block_e > 0.015 {
-                return false;
-            }
-            block_e = 0.0;
-            block_s = 0.0;
-        }
-    }
-    if frames == 0 || total_energy < 1e-10 {
-        return true;
-    }
-    (total_side / total_energy) < 0.005
 }
 
 struct Run<'a> {
@@ -406,11 +330,7 @@ impl Run<'_> {
                         "-c:a",
                         "pcm_s16le",
                         "-ac",
-                        if p.mono_audio || p.audio_bps < 48000. {
-                            "1"
-                        } else {
-                            "2"
-                        },
+                        if p.mono_audio { "1" } else { "2" },
                         "-ar",
                         "48000",
                     ]);
@@ -552,7 +472,9 @@ pub fn encode<'a>(
             p.dim = i.size(next_short);
         }
     }
-    if is_mono_safe(tools, i, &p) {
+    // A centred or silent opening tells us nothing about the rest of the clip.
+    // Keep two channels unless the source stream itself has just one.
+    if i.single_channel {
         reclaim_mono(i, &mut p);
     }
     if !o.gpu {

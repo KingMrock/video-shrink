@@ -24,6 +24,8 @@ pub struct Info {
     pub video_index: u64,
     pub video_bps: f64,
     pub audio_index: Option<u64>,
+    #[serde(skip)]
+    pub single_channel: bool,
     pub audio_bps: f64,
     pub hdr: bool,
     pub transfer: String,
@@ -397,6 +399,7 @@ fn plan_for(i: &Info, o: &Options, need: f64) -> Plan {
     p
 }
 pub fn reclaim_mono(i: &Info, p: &mut Plan) {
+    p.mono_audio = p.audio_bps > 0.;
     if p.audio_bps <= 64e3 || p.max_bytes == 0 || p.duration <= 0. {
         return;
     }
@@ -408,7 +411,6 @@ pub fn reclaim_mono(i: &Info, p: &mut Plan) {
     let saved = (p.audio_bps - mono_rate).max(0.);
     if saved > 0. {
         p.audio_bps = mono_rate;
-        p.mono_audio = true;
         p.video_bps = (p.video_bps + saved)
             .min(i.source_scale(p.dim, p.fps, p.codec).max(MIN_VIDEO));
         p.estimate = (p.video_bps + p.audio_bps) * p.duration / 8. + p.overhead;
