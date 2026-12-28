@@ -464,7 +464,10 @@ pub fn transcode(
     job: &Job,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
-    ensure!(i.native_timing, "MP4 timeline needs FFmpeg");
+    ensure!(
+        i.native_video_start == Some(0.),
+        "MP4 timeline needs FFmpeg"
+    );
     ensure!(
         o.mode == "size"
             && !p.trimmed
@@ -543,9 +546,15 @@ pub fn transcode(
                 // Recheck the muxer's actual tracks and duration, strip its
                 // timestamps and udta, and relocate moov with the Rust writer.
                 let made = crate::mp4::probe(&raw).context("Validate Windows MP4")?;
+                // The software H.264 transform may add one frame of reorder
+                // delay at the sink. Bound it on the source timeline, even
+                // when the requested output frame rate is lower.
+                ensure!(
+                    made.native_video_start.is_some_and(|t| t <= 1. / i.fps),
+                    "Windows changed the video start time"
+                );
                 ensure!(
                     made.codec == "h264"
-                        && made.native_timing
                         && made.dim() == p.dim
                         && made.audio_index.is_some() == (p.audio_bps > 0.)
                         && (made.duration - p.duration).abs() < 0.25_f64.max(p.duration * 0.03),

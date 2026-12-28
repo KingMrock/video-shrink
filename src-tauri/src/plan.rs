@@ -27,7 +27,7 @@ pub struct Info {
     #[serde(skip)]
     pub single_channel: bool,
     #[serde(skip)]
-    pub native_timing: bool,
+    pub native_video_start: Option<f64>,
     pub audio_bps: f64,
     pub hdr: bool,
     pub transfer: String,

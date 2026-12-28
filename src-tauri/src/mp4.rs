@@ -217,6 +217,7 @@ fn table(data: &[u8], stride: usize) -> Result<usize> {
 
 struct Movie {
     info: Info,
+    simple_edits: bool,
     audio_priming: f64,
     prefix: Vec<u8>,
     chunks: Vec<(u64, u64)>,
@@ -347,7 +348,7 @@ impl Movie {
             let count = table(elst, if wide { 20 } else { 12 })?;
             // Copies preserve the whole list. Media Foundation can ignore it,
             // so only transcode a single unit-rate edit with no hidden frames.
-            self.info.native_timing &=
+            self.simple_edits &=
                 elst[0] <= 1 && count == 1 && u32_at(elst, if wide { 24 } else { 16 })? == 0x10000;
             media_start = number(elst, if wide { 16 } else { 12 }, wide)?;
             let edit = begin(out, b"edts");
@@ -393,12 +394,12 @@ impl Movie {
                 Some(ctts) => u32_at(ctts, 12)? as u64,
                 None => 0,
             };
-            self.info.native_timing &= media_start == first
-                && first as f64 / scale <= 0.5
-                && duration <= self.info.duration + 1. / self.info.fps;
+            self.info.native_video_start = first.checked_sub(media_start).map(|t| t as f64 / scale);
+            self.simple_edits &=
+                first as f64 / scale <= 0.5 && duration <= self.info.duration + 1. / self.info.fps;
         } else {
             self.audio_priming = media_start as f64 / scale;
-            self.info.native_timing &= media_start <= 1024;
+            self.simple_edits &= media_start <= 1024;
         }
         for p in [minf, mdia, trak] {
             finish(&mut self.prefix, p);
@@ -443,7 +444,6 @@ impl Movie {
         let mut movie = Self {
             info: Info {
                 file: path.to_owned(),
-                native_timing: true,
                 name: path
                     .file_name()
                     .context(UNSUPPORTED)?
@@ -452,6 +452,7 @@ impl Movie {
                 bytes,
                 ..Default::default()
             },
+            simple_edits: true,
             audio_priming: 0.,
             prefix: vec![],
             chunks: vec![],
@@ -468,7 +469,9 @@ impl Movie {
         ensure!(!movie.info.codec.is_empty(), UNSUPPORTED);
         // The Windows AAC decoder can expose encoder priming. Reject it if
         // more than one frame of delay is possible, regardless of track order.
-        movie.info.native_timing &= movie.audio_priming * movie.info.fps <= 1.;
+        if !movie.simple_edits || movie.audio_priming * movie.info.fps > 1. {
+            movie.info.native_video_start = None;
+        }
         if movie.info.turn % 180 != 0 {
             std::mem::swap(&mut movie.info.width, &mut movie.info.height);
         }

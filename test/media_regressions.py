@@ -78,9 +78,10 @@ class Media(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "Windows Media Foundation")
     def test_flash_beep(self):
-        for fps, preset in [(24, "veryfast"), (30, "ultrafast"), (60, "veryfast")]:
-            with self.subTest(fps=fps):
-                src = self.root / f"{fps}.mp4"
+        for fps, gpu in [(24, True), (24, False), (30, True), (30, False), (60, True)]:
+            with self.subTest(fps=fps, gpu=gpu):
+                preset = "ultrafast" if fps == 30 else "veryfast"
+                src = self.root / f"{fps}-{gpu}.mp4"
                 ff("-f", "lavfi", "-i", f"testsrc2=s=640x360:r={fps}:d=4",
                    "-f", "lavfi", "-i",
                    "aevalsrc=0.6*sin(6283*t)*(between(t\\,0.25\\,0.35)+"
@@ -88,8 +89,9 @@ class Media(unittest.TestCase):
                    "-vf", "drawbox=color=white:t=fill:enable='between(t,0.25,0.35)+between(t,3.5,3.6)'",
                    "-c:v", "libx264", "-preset", preset, "-crf", "8", "-c:a", "aac", src)
                 before = timing(src)
-                dest = self.root / f"{fps}-converted.mp4"
-                result = bench(src, dest, 450000, "--native", "--gpu")
+                dest = self.root / f"{fps}-{gpu}-converted.mp4"
+                options = ["--native", "--gpu"] if gpu else ["--native"]
+                result = bench(src, dest, 450000, *options)
                 if result.returncode:
                     self.assertIn(b"needs FFmpeg", result.stderr)
                     self.assertFalse(dest.exists())
