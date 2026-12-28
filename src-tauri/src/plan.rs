@@ -313,7 +313,7 @@ fn plan_for(i: &Info, o: &Options, need: f64) -> Plan {
             return Plan {
                 copy: true,
                 dim: i.dim(),
-                max_bytes: p.target_bytes,
+                max_bytes: i.bytes,
                 estimate: i.bytes as f64,
                 look: "good",
                 video_bps: i.video_bps,
