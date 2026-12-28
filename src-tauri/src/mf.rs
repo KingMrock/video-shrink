@@ -377,6 +377,8 @@ unsafe fn attempt(
         attempt,
         progress,
         began,
+        #[cfg(test)]
+        hardware,
     );
     if result.is_err() {
         // A cancelled attempt can still have frames in the hardware work
@@ -406,6 +408,7 @@ unsafe fn pump(
     attempt: u32,
     progress: &mut dyn FnMut(Progress),
     began: Instant,
+    #[cfg(test)] hardware: bool,
 ) -> Result<()> {
     let mut last = -1.;
     let mut video_origin = None;
